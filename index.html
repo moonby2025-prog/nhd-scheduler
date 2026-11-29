@@ -5292,6 +5292,7 @@ function renderToday() {
       : '';
     const _blkName = _multi ? String(_blkBase).replace(/&/g,'&amp;').replace(/</g,'&lt;') : subjDispHTML(blk[0]);
 
+    const _blkStart = subjHTML.length;
     subjHTML += `<div class="today-subj-block">
       <div class="today-subj-header">
         <div class="today-subj-dot" style="background:${_blkColor}"></div>
@@ -5505,6 +5506,8 @@ function renderToday() {
 
   }); // blk.forEach
     subjHTML += '</div>';
+    // 오늘 할 것을 다 끝내 보여줄 줄이 없으면 과목 줄도 정리
+    if (subjHTML.indexOf('class="today-item', _blkStart) < 0 && subjHTML.indexOf('today-tb-sub', _blkStart) < 0 && _blkUndone === 0) subjHTML = subjHTML.slice(0, _blkStart);
   });
 
   // 안 B: 상단 대시보드 띠 + 하단 할일 전체폭
