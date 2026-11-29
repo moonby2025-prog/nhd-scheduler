@@ -15063,6 +15063,17 @@ function _kidGenericReview(){
     rows.forEach(function(r){ if(!r||typeof r.topic!=='string') return;
       var t=/^전일 복습/.test(r.topic)?'전일 복습':/^주말 정리/.test(r.topic)?'주말 정리':null;
       if(t && r.topic!==t){ r.topic=t; changed=true; } }); });
+  /* 11/29: 토익 기출보카 날짜가 꼬임(Day 08~23이 11/3~11/29로 감) → 남은 1회독을 11/30부터 하루 Day 1개씩 다시 배치 (12/24까지),
+     2회독(12/25~)·틀린 단어 총정리는 그대로 — 한 번만 */
+  if(!settings.kidMig1129tk && window.__kidFbSettled){ (function(){ var s='토익 기출보카', tk=data[s]; if(!Array.isArray(tk)) return;
+    var dn=function(r){ var m=/^Day (\d+)/.exec(r.topic||''); return m?+m[1]:null; };
+    var rest=tk.filter(function(r){ return r&&!r.review0&&!r.actualDate&&dn(r)!=null; });
+    rest.sort(function(a,b){ return dn(a)-dn(b) || ((/뒤 절반/.test(a.topic)?1:0)-(/뒤 절반/.test(b.topic)?1:0)); });
+    var groups=[], last=null; rest.forEach(function(r){ var k=dn(r); if(k!==last){ groups.push([]); last=k; } groups[groups.length-1].push(r); });
+    var slot=_kidIsStudyDay(s,'2026-11-30')?'2026-11-30':_kidNextStudy(s,'2026-11-30');
+    groups.forEach(function(g,i){ if(i>0) slot=_kidNextStudy(s,slot); g.forEach(function(r){ r.plannedDate=slot; }); });
+    try{ _kidSortRows(s); }catch(e){}
+  })(); settings.kidMig1129tk=1; changed=true; }
   /* 11/29 요청: 수학 전일 복습·주말 정리 줄은 일정에서 빼고 '전일 복습' 매일 루틴으로 */
   ['수학 50일(상)','수학 50일(하)','공통수학1','전기기능사 필기'].forEach(function(ms){ var mm=data[ms]; if(!Array.isArray(mm)) return;
     for(var i=mm.length-1;i>=0;i--){ var r=mm[i]; if(r&&(r.topic==='전일 복습'||r.topic==='주말 정리')&&!r.review0&&!r.actualDate){ mm.splice(i,1); changed=true; } } });
