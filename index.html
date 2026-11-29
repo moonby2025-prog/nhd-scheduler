@@ -15067,6 +15067,26 @@ function _kidGenericReview(){
     rows.forEach(function(r){ if(!r||typeof r.topic!=='string') return;
       var t=/^전일 복습/.test(r.topic)?'전일 복습':/^주말 정리/.test(r.topic)?'주말 정리':null;
       if(t && r.topic!==t){ r.topic=t; changed=true; } }); });
+  /* 11/30 요청: 1급 필기에 꼭 필요한 1급 실기 엑셀 강의 9개 추가 (함수·배열·VBA) — 한 번만 */
+  if(!settings.kidMig1130x && window.__kidFbSettled){ (function(){ var s='컴활1급 필기', a=data[s]; if(!Array.isArray(a)) return;
+    var T='(실기로 이해 · 필기 2과목 1급 범위)';
+    var mk=function(id,topic,d){ return {id:id,lectureNo:'',topic:topic,plannedDate:d,actualDate:'',review0:false,review1Date:'',review1Check:false,review2Date:'',review2Check:false,review3Date:'',review3Check:false,memo:''}; };
+    var find=function(re){ return a.find(function(r){ return r&&re.test(r.topic||''); }); };
+    if(find(/추가함수_1/)) return;
+    var info=find(/3강_계산작업_정보함수/), fin=find(/4강_계산작업_재무함수/), lk1=find(/7강_계산작업_찾기참조응용함수\(1\)/), ar1=find(/10강_계산작업_기본배열\(1\)/);
+    var D3=[mk(1797500000001.5,'[실기 엑셀] 1강_추가함수_1 '+T,'2026-12-03'), mk(1797500000002.5,'[실기 엑셀] 2강_추가함수_2 '+T,'2026-12-03'), info, fin, mk(1797500000005.5,'[실기 엑셀] 5강_응용함수_1 '+T,'2026-12-03'), mk(1797500000006.5,'[실기 엑셀] 6강_응용함수_2 '+T,'2026-12-03')].filter(Boolean);
+    var D4=[lk1, mk(1797500000008.5,'[실기 엑셀] 8강_찾기참조응용함수_2 '+T,'2026-12-04'), mk(1797500000009.5,'[실기 엑셀] 9강_추가참조함수 '+T,'2026-12-04'), ar1, mk(1797500000011.5,'[실기 엑셀] 11강_기본배열_2 '+T,'2026-12-04')].filter(Boolean);
+    D3.forEach(function(r){ r.plannedDate=r.review0?r.plannedDate:'2026-12-03'; }); D4.forEach(function(r){ if(!r.review0) r.plannedDate='2026-12-04'; });
+    var V=[mk(1797500000014.5,'[실기 엑셀] 14강_사용자정의함수_기본 (필기 29강 프로그래밍과 같이)','2026-12-09'), mk(1797500000021.5,'[실기 엑셀] 1강_프로시저 (필기 29강 프로그래밍과 같이)','2026-12-09'), mk(1797500000022.5,'[실기 엑셀] 2강_프로시저 (필기 29강 프로그래밍과 같이)','2026-12-09')];
+    var all=D3.concat(D4); all.forEach(function(r){ var i=a.indexOf(r); if(i>=0) a.splice(i,1); });
+    var at=function(d){ var i=a.findIndex(function(r){ return r&&(r.plannedDate||'')>d; }); return i<0?a.length:i; };
+    Array.prototype.splice.apply(a,[at('2026-12-03'),0].concat(D3));
+    Array.prototype.splice.apply(a,[at('2026-12-04'),0].concat(D4));
+    var q=a.findIndex(function(r){ return r&&/27~29강 문제풀기/.test(r.topic||''); }); if(q<0) q=at('2026-12-09');
+    Array.prototype.splice.apply(a,[q,0].concat(V));
+    var rr=a.find(function(r){ return r&&r.id===1796500000009.5; }); if(rr&&!rr.review0) rr.topic='오늘: 필기 2과목 27~29강 → 실기 VBA 3개(사용자정의함수·프로시저) → 27~29강 문제풀기 · 개념 공부 끝 · 내일부터 과년도';
+    a.forEach(function(r,ix){ if(r) r.lectureNo=(ix+1)+'강'; });
+  })(); settings.kidMig1130x=1; changed=true; }
   /* 11/29: 토익 기출보카 날짜가 꼬임(Day 08~23이 11/3~11/29로 감) → 남은 1회독을 11/30부터 하루 Day 1개씩 다시 배치 (12/24까지),
      2회독(12/25~)·틀린 단어 총정리는 그대로 — 한 번만 */
   if(!settings.kidMig1129tk && window.__kidFbSettled){ (function(){ var s='토익 기출보카', tk=data[s]; if(!Array.isArray(tk)) return;
