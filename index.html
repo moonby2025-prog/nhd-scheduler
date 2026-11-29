@@ -4528,13 +4528,26 @@ function _kidOrderTabs(arr) {
   } catch(e) { return arr; }
 }
 // [학생용] 서버 데이터에 이 기기의 체크를 합치기 (체크된 쪽 우선)
+// [학생용] 같은 제목 줄(전일 복습·주말 정리 등)에 다른 날 체크가 복사된 것 되돌리기
+// 표시: 아직 안 온 날(예정일 > 실제 수강일)인데, 같은 제목·같은 수강일로 제때 한 줄이 따로 있음 → 복사본이라 체크 해제
+function _kidFixCopiedChecks(){
+  var n=0;
+  try { Object.keys(data||{}).forEach(function(s){ var rows=data[s]; if(!Array.isArray(rows)) return;
+    var real={};
+    rows.forEach(function(r){ if(r&&r.review0&&r.actualDate&&r.topic&&r.plannedDate&&r.plannedDate<=r.actualDate) real[r.topic+'|'+r.actualDate]=1; });
+    rows.forEach(function(r){ if(r&&r.review0&&r.actualDate&&r.topic&&r.plannedDate&&r.plannedDate>r.actualDate&&real[r.topic+'|'+r.actualDate]){
+      r.review0=false; r.actualDate=''; n++; } });
+  }); } catch(e) {}
+  return n;
+}
 function _kidMergeChecks(local) {
   const KEEP = ['review0','actualDate','review1Date','review1Check','review2Date','review2Check','review3Date','review3Check','_autoSkip'];
   let changed = false;
   Object.keys(data || {}).forEach(subj => {
     const L = (local && local[subj]) || [];
     (data[subj] || []).forEach(r => {
-      const o = L.find(x => x && (x.id === r.id || (x.topic && x.topic === r.topic)));
+      /* id가 같은 줄을 먼저 찾고, 제목으로는 그 제목이 하나뿐일 때만 맞춤 (전일 복습·주말 정리처럼 같은 제목이 여러 개면 체크가 전부 복사되던 문제 수정) */
+      const o = L.find(x => x && x.id === r.id) || (() => { if (!r.topic) return null; const a = L.filter(x => x && x.topic === r.topic); const b = (data[subj] || []).filter(x => x && x.topic === r.topic); return (a.length === 1 && b.length === 1) ? a[0] : null; })();
       if (!o) return;
       const oScore = (o.review0?1:0)+(o.review1Check?1:0)+(o.review2Check?1:0)+(o.review3Check?1:0);
       const rScore = (r.review0?1:0)+(r.review1Check?1:0)+(r.review2Check?1:0)+(r.review3Check?1:0);
@@ -13041,6 +13054,7 @@ function render() {
     }
   } catch(e) { window.__kidSeeding = false; }
   try { if (window.__kidFbSettled && _kidApplyGates() > 0) autoSave(); } catch(e) {}
+  try { if (window.__kidFbSettled && _kidFixCopiedChecks() > 0) autoSave(); } catch(e) {}
   try { if (SUBJECTS.includes(activeTab) && _kidLocked(activeTab) && window.__kidPeek !== activeTab) activeTab = 'today'; } catch(e) {}
   renderTabs();
   renderDday();
