@@ -5320,6 +5320,7 @@ function renderToday() {
       // [v2.5] 기출 루틴 항목 — 행 기반 로직을 타지 않고 별도 렌더
       if (item._routine) {
         const rDone = _todayItemDone(item);
+        if (rDone) return; // 끝낸 루틴은 강의처럼 목록에서 정리 (과목 줄의 ✓ 완료로 표시)
         subjHTML += `<div class="today-item today-item-routine${rDone ? ' done-item' : ''}">
           <div class="today-item-main">
             <span class="today-type-badge badge-routine">🔁 루틴</span>
