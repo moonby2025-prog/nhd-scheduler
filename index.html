@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.74 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.75 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -12053,6 +12053,15 @@ function getStudyLog(dateStr) {
 // 저장 헬퍼 — 본인 날짜의 세션만 보존 → 캐시 계산 → localStorage + Firebase
 function _persistStudyLog(ds, log) {
   log.lastModified = (window._ntwNow ? window._ntwNow() : Date.now());
+  /* [12/1] 이번 저장에서 빠진 세션은 지운 기록(del)으로 남겨 다른 기기 복사본이 되살아나지 않게 */
+  try {
+    const _pr = JSON.parse(localStorage.getItem(_studyKey(ds)) || 'null');
+    const _d = Object.assign({}, (_pr && _pr.del) || {}, log.del || {});
+    const _now2 = log.lastModified, _keep = {};
+    (log.sessions || []).forEach(function(x){ if (x) _keep[_ssKey(x)] = 1; });
+    ((_pr && _pr.sessions) || []).forEach(function(x){ if (x && !_keep[_ssKey(x)]) _d[_ssKey(x)] = _now2; });
+    if (Object.keys(_d).length) log.del = _d;
+  } catch(e) {}
   const [dayStart, dayEnd] = _dayBoundsMs(ds);
   // 본인 날짜의 세션만 (자정 이전 시작) 유지
   const own = (log.sessions || []).filter(function(s) {
@@ -12123,6 +12132,9 @@ function _loadStudyLogFromFb() {
 // v3: 활성 세션은 sessions에 들어오지 않으므로 open 세션 처리 불필요
 // [v32] sanitize 추가 — 14h 초과 / 음수 duration / 미래 end 세션 자동 필터.
 //       원격이 더러우면 청소된 버전을 FB에 다시 push해서 다른 PC도 받게 함.
+function _ssKey(x) { return typeof x.start === 'number' ? 'S' + Math.round(x.start / 1000) : 'x' + x.ts + '_' + x.sec; }
+function _ssBorn(x) { var m = /^s_([0-9a-z]+)_/.exec(x && x.id || ''); var t = m ? parseInt(m[1], 36) : 0; return t > 1e12 ? t : (x.end || x.ts || 0); }
+function _ssSig(L) { L = L || {}; return (L.sessions || []).filter(Boolean).map(function(x){ return _ssKey(x) + ':' + (x.end || x.sec || '') + ':' + (x.subj || ''); }).sort().join('|') + '#' + Object.keys(L.del || {}).sort().join('|'); }
 function _mergeSessionLog(ds, remoteLog) {
   let localLog = null;
   try {
@@ -12136,12 +12148,26 @@ function _mergeSessionLog(ds, remoteLog) {
   const localTs = localLog.lastModified || 0;
   const remoteTs = remoteLog.lastModified || 0;
   const winner = (localTs === 0 || remoteTs > localTs) ? remoteLog : localLog;
+  /* [12/1] 더 최신 쪽 '통째로 채택' → 두 기기 세션을 합치기(union).
+     예전엔 휴대폰·PC 중 나중에 저장한 쪽 목록으로 덮여서, 다른 기기에서 잰 순공이 사라지고
+     워치(1:00) ≠ 오늘 막대(3h) 처럼 숫자가 어긋났음. 지운 세션은 del(지운 시각)로 기억해 되살아나지 않게 함 */
+  const _del = Object.assign({}, localLog.del || {}, remoteLog.del || {});
+  Object.keys(remoteLog.del || {}).forEach(function(k){ if ((localLog.del || {})[k] > _del[k]) _del[k] = localLog.del[k]; });
+  const _byK = {};
+  [localLog, remoteLog].forEach(function(src){
+    (Array.isArray(src.sessions) ? src.sessions : []).forEach(function(x){
+      if (!x) return; const k = _ssKey(x);
+      if (_del[k] && _ssBorn(x) <= _del[k]) return;           // 지운 뒤 다시 들어온 옛 복사본
+      if (!_byK[k] || _ssBorn(x) > _ssBorn(_byK[k])) _byK[k] = x; // 같은 시작 = 같은 세션 → 나중에 만든 것
+    });
+  });
+  const _union = Object.keys(_byK).map(function(k){ return _byK[k]; }).sort(function(a, b){ return (a.start || a.ts || 0) - (b.start || b.ts || 0); });
 
   // [v32] sanitize — 14h 초과 / 음수 duration / 미래 end 세션 필터
   const MAX_SESSION_MS = 14 * 60 * 60 * 1000;
   const nowMs = (window._ntwNow ? window._ntwNow() : Date.now());
   const futureMs = nowMs + 2 * 60 * 1000;  // 2분 버퍼 (시계 스큐)
-  const rawSessions = Array.isArray(winner.sessions) ? winner.sessions : [];
+  const rawSessions = _union;
   const winSessions = rawSessions.filter(function(s) {
     if (!s) return false;
     if (typeof s.start === 'number' && typeof s.end === 'number') {
@@ -12159,8 +12185,9 @@ function _mergeSessionLog(ds, remoteLog) {
 
   const newLog = {
     sessions: winSessions,
-    lastModified: winner.lastModified || 0
+    lastModified: Math.max(localTs, remoteTs)
   };
+  if (Object.keys(_del).length) newLog.del = _del;
   if (winner.locked) newLog.locked = true;
 
   // 캐시 계산 (활성 세션은 getStudyLog에서 별도 합산)
@@ -12182,18 +12209,13 @@ function _mergeSessionLog(ds, remoteLog) {
   newLog.subjects = agg.subjects;
   try { localStorage.setItem(_studyKey(ds), JSON.stringify(newLog)); } catch(e) {}
 
-  // [v32] 원격이 winner였고 sanitize로 제거된 게 있으면 FB도 청소된 버전으로 덮어쓰기
-  //       (다른 PC가 같은 더러운 데이터를 또 받지 않도록 차단)
-  if (removed > 0 && winner === remoteLog && window._fbReady && window._fbDb) {
-    try {
-      if (winSessions.length === 0) {
-        window._fbDb.ref('nhdkid/studyLog/' + ds).remove().catch(function(){});
-      } else {
-        window._fbDb.ref('nhdkid/studyLog/' + ds).set(newLog).catch(function(){});
-      }
-      console.log('[v32 merge-sanitize] ' + ds + ': ' + removed + '개 비정상 세션 FB에서 청소');
-    } catch(e) {}
-  }
+  /* [12/1] 합친 결과가 원격과 다르면(이 기기에만 있던 세션·지운 기록) 원격에도 올려서 두 기기가 같은 값으로 맞춰지게 */
+  try {
+    if (window._fbReady && window._fbDb && _ssSig(newLog) !== _ssSig(remoteLog)) {
+      window._fbDb.ref('nhdkid/studyLog/' + ds).set(newLog).catch(function(){});
+    }
+  } catch(e) {}
+  // (비정상 세션 청소본 올리기는 위의 '합친 결과 올리기'가 함께 처리)
 }
 
 // 구형 → 신형 세션 마이그레이션 (한 번만 실행)
@@ -14432,10 +14454,8 @@ function checkWeeklyReport() {
         _setActive(null);
       }
     }
-    try { localStorage.removeItem(_studyKey(ds)); } catch(e) {}
-    if (window._fbReady && window._fbDb) {
-      try { window._fbDb.ref('nhdkid/studyLog/' + ds).remove().catch(function(){}); } catch(e) {}
-    }
+    /* [12/1] 그냥 지우면 다른 기기의 복사본이 합치기로 되살아나므로, 빈 목록 + 지운 기록으로 저장 */
+    try { _persistStudyLog(ds, { sessions: [], lastModified: 0 }); } catch(e) {}
     /* [v3.1] 새벽 유예 시간(다음 달력일 0~3시)에 저장된 오늘 세션도 함께 지움 */
     try {
       const nds = _nextDateStr(ds), effB = _effectiveDayBoundsMs(ds), raw = localStorage.getItem(_studyKey(nds));
