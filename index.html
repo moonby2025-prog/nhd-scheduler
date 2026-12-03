@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.75 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.76 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -15497,6 +15497,100 @@ function _kidOdDone(){
   renderToday=function(){ var r=orig.apply(this,arguments);
     try{ document.querySelectorAll('button[onclick="openScheduleFixer()"]').forEach(function(b){ if(/밀림 \d+건/.test(b.textContent)) b.textContent=b.textContent.replace(/일정 정리 · 밀림 (\d+)건/,'지난 일정 체크 $1건'); }); }catch(e){}
     return r; };
+})();
+
+// ═══ [학생용] 12/3: 밀기 정리 ═══
+// 원인: 오늘 탭 「⚡ 밀기」·「⚡ 수행으로 전환」·일정 정리 「모두 다음 수강일로」「요일 설정대로 다시 배치」는 예전 방식이라
+//       뒤 강의를 '하루 1개씩' 줄 세우고 시험일도 넘겨서 일정이 길게 흩어졌음 (1급 → 1/15, 전기 → 2/25).
+//   → 모두 '하루 밀기'와 같은 칸(날) 단위 밀기로: 하루 분량 그대로, 쉬는 날 그대로, 시험일 안 넘김.
+//   → 이미 흩어진 과목은 「📅 계획표대로 되돌리기」로 한 번에 복구 (처음 계획 날짜로, 되돌리기 가능)
+function _kidShiftSubjToday(s){ var t=todayStr(); if(!(data[s]||[]).some(function(r){ return r&&!r.review0&&r.plannedDate===t; })) return null; return _kidShiftFwd(s,t); }
+_missionPushSubjects=function(subjs, label){
+  var t=todayStr(), tm=addDays(t,1);
+  var items=getTodayItems().filter(function(i){ return i&&subjs.indexOf(i.subj)>=0&&!isPaused(i.subj)&&i.row&&i.key&&!i.row[i.key]; });
+  if(!items.length){ showToast('미완료 항목이 없습니다'); return; }
+  if(!confirm('⏭ ['+label+'] 오늘 못 한 '+items.length+'개 미루기\n\n· 오늘 일정과 그 뒤 일정이 한 칸(공부하는 날)씩 밀려요 — 하루 분량 그대로\n· 시험 날짜는 넘기지 않아요\n· 아래 「↩ 되돌리기」로 1분 안에 취소할 수 있어요')) return;
+  _kidSaveUndoMulti(subjs, label+' 밀기');
+  var sq=[];
+  subjs.forEach(function(s){ var r=_kidShiftSubjToday(s); if(r&&r.squeeze) sq.push(s+' (시험 전 '+_kidMD(r.to)+'에 합쳐짐)'); });
+  items.forEach(function(i){ if(i.key!=='review0'){ var dk=i.key.replace('Check','Date'); if(i.row[dk]===t) i.row[dk]=tm; } });
+  autoSave(); render();
+  _kidUndoBar('['+label+'] 오늘 남은 일정을 미루고 뒤 일정도 한 칸씩 밀었어요'+(sq.length?' · '+sq.join(', '):''));
+};
+activateMissionMode=function(){ skipTodayAll(); };
+// 지난 날짜(밀림) 일정: 가장 오래된 밀린 날부터 오늘 이후 공부일에 한 칸씩 (하루 분량 그대로, 시험일 전까지)
+function _kidOverduePushAll(){
+  var t=todayStr(), y=addDays(t,-1), subs=SUBJECTS.filter(function(s){ if(isPaused(s)) return false; try{ if(_kidLocked(s)) return false; }catch(e){} return (data[s]||[]).some(function(r){ var pd=false; try{ pd=_kidPending(r); }catch(e){} return r&&!r.review0&&!pd&&r.plannedDate&&r.plannedDate<t; }); });
+  if(!subs.length){ showToast('밀린 일정이 없어요'); return; }
+  if(!confirm('⏭ 밀린 일정 옮기기 ('+subs.join(', ')+')\n\n· 밀린 날부터 오늘 이후 공부하는 날로 한 칸씩 옮겨요 — 하루 분량 그대로\n· 뒤 일정도 같이 밀리고, 시험 날짜는 넘기지 않아요\n· 이미 한 것이면 먼저 「했어요」로 완료 처리하세요')) return;
+  _kidSaveUndoMulti(subs,'밀린 일정 옮기기');
+  subs.forEach(function(s){
+    var cap=_kidCap(s,t), first=null; (data[s]||[]).forEach(function(r){ if(r&&!r.review0&&r.plannedDate&&r.plannedDate<t&&(!first||r.plannedDate<first)) first=r.plannedDate; });
+    var src=_kidUndoDates(s, first, cap); if(!src.length) return;
+    var slots=[]; if(_kidIsStudyDay(s,t)) slots.push(t);
+    slots=_kidExtSlots(s, slots, src.length, slots.length?t:y, cap); if(!slots.length) slots=[t];
+    _kidApplyMap(s, _kidMapSlots(src, slots));
+  });
+  autoSave(); render();
+  _kidUndoBar('밀린 일정을 오늘부터 한 칸씩 옮겼어요 ('+subs.join(', ')+')');
+}
+postponeAllOverdueGuarded=function(){ _kidOverduePushAll(); };
+rebalanceOverdueAll=function(){ _kidOverduePushAll(); };
+// ── 계획표(처음 계획) 날짜 ──
+var _KID_PLAN_SKIP={'토익 기출보카':1}; // 11/29에 새로 배치해서 처음 계획표가 맞지 않음
+function _kidPlanMap(s){
+  window.__kidPlanCache=window.__kidPlanCache||{}; if(window.__kidPlanCache[s]) return window.__kidPlanCache[s];
+  var m={}; try{ ((window.__KID_SEED&&window.__KID_SEED.data&&window.__KID_SEED.data[s])||[]).forEach(function(r){ if(r&&r.plannedDate){ if(r.id!=null) m[r.id]=r.plannedDate; if(r.topic) m['t:'+r.topic]=r.plannedDate; } }); }catch(e){}
+  if(s==='컴활1급 필기'){ [1,2,5,6].forEach(function(n){ m[1797500000000+n+.5]='2026-12-03'; }); [8,9,11].forEach(function(n){ m[1797500000000+n+.5]='2026-12-04'; }); [14,21,22].forEach(function(n){ m[1797500000000+n+.5]='2026-12-09'; });
+    (data[s]||[]).forEach(function(r){ if(r&&/7강_계산작업_찾기참조응용함수\(1\)|10강_계산작업_기본배열\(1\)/.test(r.topic||'')) m[r.id]='2026-12-04'; }); }
+  return (window.__kidPlanCache[s]=m);
+}
+function _kidPlanOf(m,r){ return (r.id!=null&&m[r.id])||m['t:'+(r.topic||'')]||''; }
+// 계획보다 뒤로 밀린 줄 (아직 안 한 것)
+function _kidPlanLate(s){
+  if(_KID_PLAN_SKIP[s]) return [];
+  var m=_kidPlanMap(s), t=todayStr();
+  return (data[s]||[]).filter(function(r){ var p=r&&_kidPlanOf(m,r); return p&&!r.review0&&r.plannedDate&&r.plannedDate>p&&r.plannedDate>=t; });
+}
+// 흩어졌는지: 늦어진 줄이 3개 이상이고, 끝나는 날이 계획보다 4일 넘게 늦거나 시험일을 넘김
+function _kidPlanBroken(s){
+  var L=_kidPlanLate(s); if(L.length<3) return null;
+  var m=_kidPlanMap(s), endCur='', endPlan='';
+  (data[s]||[]).forEach(function(r){ if(r&&!r.review0&&r.plannedDate){ if(r.plannedDate>endCur) endCur=r.plannedDate; var p=_kidPlanOf(m,r)||r.plannedDate; if(p>endPlan) endPlan=p; } });
+  var ex=(typeof getExamDateFor==='function')?getExamDateFor(s):'';
+  if(endCur>addDays(endPlan,3) || (ex&&endCur>ex&&endPlan<=ex)) return {n:L.length,endCur:endCur,endPlan:endPlan};
+  return null;
+}
+function kidRestorePlan(enc){
+  var s=decodeURIComponent(enc), L=_kidPlanLate(s); if(!L.length){ showToast('계획과 다른 일정이 없어요'); return; }
+  var m=_kidPlanMap(s), t=todayStr(), b=_kidPlanBroken(s)||{};
+  if(!confirm('📅 ['+s+'] 계획표대로 되돌리기\n\n계획보다 뒤로 밀린 '+L.length+'개를 처음 계획한 날짜로 돌려놓아요.'+(b.endCur?'\n(끝나는 날 '+_kidMD(b.endCur)+' → '+_kidMD(b.endPlan)+')':'')+'\n\n· 이미 한 것·앞당겨 둔 것은 그대로\n· 계획 날짜가 이미 지난 것은 오늘로\n· 아래 「↩ 되돌리기」로 1분 안에 취소할 수 있어요')) return;
+  _kidSaveUndo(s,'계획표대로');
+  var toToday=0; L.forEach(function(r){ var p=_kidPlanOf(m,r); if(p<t){ p=t; toToday++; } r.plannedDate=p; });
+  try{ _kidSortRows(s); _kidTidyReviews(s); }catch(e){}
+  autoSave(); render();
+  _kidUndoBar('['+s+'] '+L.length+'개를 계획 날짜로 돌려놓았어요'+(toToday?' (지난 계획 '+toToday+'개는 오늘로)':''));
+}
+(function(){
+  var orig=renderSubject;
+  renderSubject=function(){
+    var r=orig.apply(this,arguments);
+    try{ var s=activeTab, b=s&&data[s]&&_kidPlanBroken(s), el=document.getElementById('subj-progress');
+      if(b&&el) el.insertAdjacentHTML('afterbegin','<div style="margin:0 0 8px;padding:8px 12px;border:1px solid var(--amber);background:var(--amber-l);border-radius:8px;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+        +'<span>📅 일정이 계획보다 길게 흩어졌어요 — 늦어진 강의 <b>'+b.n+'개</b> · 끝나는 날 '+_kidMD(b.endCur)+' (계획 '+_kidMD(b.endPlan)+')</span>'
+        +'<button class="btn" style="font-size:12px;padding:4px 12px;font-weight:700" onclick="kidRestorePlan(\''+encodeURIComponent(s)+'\')">계획표대로 되돌리기</button></div>');
+    }catch(e){}
+    return r;
+  };
+  var of=openScheduleFixer;
+  openScheduleFixer=function(){
+    var r=of.apply(this,arguments);
+    try{ var bs=SUBJECTS.filter(function(s){ return !isPaused(s)&&_kidPlanBroken(s); }); var box=document.querySelector('#sched-fixer .sf-row');
+      if(bs.length&&box) box.insertAdjacentHTML('beforebegin','<div class="sf-row"><div class="sf-title">📅 계획보다 길게 흩어진 과목</div><div class="sf-desc">한 번에 처음 계획 날짜로 돌려놓아요 (이미 한 것은 그대로)</div><div class="sf-btns">'
+        +bs.map(function(s){ return '<button class="sf-btn main" onclick="closeScheduleFixer();kidRestorePlan(\''+encodeURIComponent(s)+'\')">'+_kidEsc(s)+' 되돌리기</button>'; }).join('')+'</div></div>');
+    }catch(e){}
+    return r;
+  };
 })();
 </script>
 
