@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.76 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.83 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -4517,6 +4517,8 @@ function _bindTbSwitch() {
 function _kidSubjStart(t) {
   let m = '';
   (data[t] || []).forEach(r => { const d = r && r.plannedDate; if (d && (!m || d < m)) m = d; });
+  /* 12/15: 과목 시작일을 따로 정한 경우(예: 수학 50일(하) 여름방학) — 이미 한 강의가 있어도 그날까지 잠금 */
+  const o = (settings.kidStartAt || {})[t]; if (o && o > (m || '')) m = o;
   return m;
 }
 const KID_OPEN = ['컴활2급 실기','컴활1급 필기']; /* 시작일 전이라도 미리 열어 두는 과목 */
@@ -6817,7 +6819,7 @@ function renderSubject() {
       tbodyRows += _daySepRow(row.plannedDate, _blk);
     }
     if (row.plannedDate) _prevDay = row.plannedDate;
-    tbodyRows += `<tr data-ri="${ri}"${(typeof _kidPending==='function' && _kidPending(row)) ? ' class="kid-pending" title="불합격일 때만 하는 일정 — 시험 결과에서 불합격을 고르면 활성화돼요"' : ''}>
+    tbodyRows += `<tr data-ri="${ri}"${(typeof _kidPending==='function' && _kidPending(row)) ? ' class="kid-pending" title="불합격일 때만 하는 일정 (지금은 해당 없음)"' : ''}>
       <td class="c"><input type="checkbox" class="row-sel" data-ri="${ri}" style="width:14px;height:14px;cursor:pointer;accent-color:var(--green)" onchange="onRowSelChange()"></td>
       ${activeCols.map(c => {
       if (c.key==='del') return `<td class="c"><div style="display:flex;gap:2px;justify-content:center;align-items:center"><button class="del-btn" onclick="deleteRow(${ri})" title="행 삭제">×</button><button class="split-btn" onclick="splitRow(${ri})" title="이 행을 N개로 쪼개기 (분량 분할)" style="background:transparent;border:1px solid var(--border2);color:var(--text2);border-radius:4px;width:22px;height:22px;font-size:11px;cursor:pointer;font-family:inherit;padding:0;display:inline-flex;align-items:center;justify-content:center">✂</button></div></td>`;
@@ -14986,6 +14988,7 @@ function _kidGateCard(){
   try {
     var panel=document.getElementById('panel-today'); if (!panel) return;
     var old=document.getElementById('kid-gate-card'); if (old) old.remove();
+    return; /* 12/15: 시험 결과 카드는 쓰지 않음 (사용자 요청으로 숨김) */
     var today=todayStr(), rows=[];
     KID_GATES.forEach(function(it){
       if (today < it.d) return;
@@ -15161,6 +15164,44 @@ function _kidGenericReview(){
     for(var i=a.length-1;i>=0;i--){ var r=a[i]; if(r&&!r.review0&&!r.actualDate&&typeof r.topic==='string'&&(r.topic==='필기 학습앱'||r.topic.indexOf('필기 학습앱 ·')===0||r.topic.indexOf('필기 학습앱 (합친 앱)')===0)){ a.splice(i,1); changed=true; } } })();
   /* 11/30 정리: 11/21~11/26에 만든 일회용 일정 고치기(2급 필기·옛 전기기능사·옛 공통수학1 계획 등)는 이미 끝나서 지움.
      새 기기에서 처음 열 때 옛 고치기가 최신 일정에 다시 적용되던 위험도 함께 없어짐 */
+  /* 12/15: 수학 50일(하)는 여름방학(2027-07-19 월)부터 — 아직 안 한 강의를 날짜 간격 그대로 통째로 옮김 (한 번만).
+     첫 날짜가 7/19가 되므로 그 전까지는 자동으로 🔒 잠김(「▾ 예정·완료」 목록에 '7/19부터') */
+  if(!settings.kidMig1215h && window.__kidFbSettled){ (function(){ var a=data['수학 50일(하)']; if(!Array.isArray(a)) return;
+    var und=a.filter(function(r){ return r&&!r.review0&&r.plannedDate; }); if(!und.length) return;
+    var first=und.reduce(function(m,r){ return r.plannedDate<m?r.plannedDate:m; }, '9999');
+    if(first>='2027-07-01') return;
+    var off=Math.round((new Date('2027-07-19T00:00:00')-new Date(first+'T00:00:00'))/86400000);
+    und.forEach(function(r){ r.plannedDate=addDays(r.plannedDate,off); });
+  })(); settings.kidStartAt=Object.assign({},settings.kidStartAt||{},{'수학 50일(하)':'2027-07-19'}); settings.kidMig1215h=1; changed=true; }
+  /* 12/15: 컴활1급 필기 12/13 시험 끝 → 완료 과목으로 (탭 줄·오늘 할 일·필기 학습앱 루틴에서 빠짐, 일정은 참고용 보관) — 한 번만 */
+  if(!settings.kidMig1215k && window.__kidFbSettled){
+    settings.pausedSubjects=Object.assign({},settings.pausedSubjects||{});
+    if(!settings.pausedSubjects['컴활1급 필기']) settings.pausedSubjects['컴활1급 필기']={pausedAt:'2026-12-15',note:'12/13 응시',done:true};
+    settings.kidMig1215k=1; changed=true;
+  }
+  /* 12/15: 토익 기출보카 처음부터 다시 — Day 하나 = 하루 1줄 (앞 절반·뒤 절반 합침), Day 01~30만 남김(2회독·주말 정리·총정리 줄 없앰),
+     체크 모두 풀고 12/15 Day 01 → 1/13 Day 30 (한 번만) */
+  if(!settings.kidMig1215t3 && window.__kidFbSettled){ (function(){ var a=data['토익 기출보카']; if(!Array.isArray(a)) return;
+    var byN={};
+    a.forEach(function(r){ var m=r&&/^Day (\d+)\b/.exec((r.topic||'').trim()); if(!m) return; var n=+m[1]; if(n>=1&&n<=30&&byN[n]==null) byN[n]=r.id; });
+    var out=[];
+    for(var n=1;n<=30;n++){ var dn='Day '+(n<10?'0':'')+n;
+      out.push({id:(byN[n]!=null?byN[n]:1797600000000+n+.5),lectureNo:dn,topic:dn,plannedDate:addDays('2026-12-15',n-1),actualDate:'',review0:false,
+        review1Date:'',review1Check:false,review2Date:'',review2Check:false,review3Date:'',review3Check:false,memo:''}); }
+    data['토익 기출보카']=out;
+  })(); settings.kidMig1215t=1; settings.kidMig1215t2=1; settings.kidMig1215t3=1; changed=true; }
+  /* 12/15: 공통수학1 하루 1강씩 — OT는 따로 하루, 그다음 강의(연습문제 포함)·총정리를 하루 1줄씩 이어서.
+     이미 한 줄은 그대로, 안 한 '전일 복습·주말 정리' 줄은 없앰 (오늘 탭 📝 오답노트 루틴으로 대신). 한 번만 */
+  if(!settings.kidMig1215c && window.__kidFbSettled){ (function(){ var a=data['공통수학1']; if(!Array.isArray(a)) return;
+    for(var i=a.length-1;i>=0;i--){ var r=a[i]; if(r&&!r.review0&&/^(전일 복습|주말 정리)/.test((r.topic||'').trim())) a.splice(i,1); }
+    var und=a.filter(function(r){ return r&&!r.review0; }); if(!und.length) return;
+    var t=todayStr(), first=und.reduce(function(m,r){ return (r.plannedDate&&r.plannedDate<m)?r.plannedDate:m; }, '9999');
+    var d=first<t?t:first;
+    und.forEach(function(r){ r.plannedDate=d; d=addDays(d,1); });
+    /* OT 날은 아직 틀린 문제가 없으니 '전일 오답 다시풀기' 루틴을 띄우지 않음 */
+    try{ var ot=a.find(function(r){ return r&&/^OT\b/.test(r.topic||''); }), sp=settings.subjectPhases&&settings.subjectPhases['공통수학1'];
+      if(ot&&sp&&sp.phases&&sp.phases[sp.current||0]) sp.phases[sp.current||0].skipIfTopic=ot.topic; }catch(e){}
+  })(); settings.kidMig1215c=1; changed=true; }
   return changed;
 }
 var _kidRevT=null;
