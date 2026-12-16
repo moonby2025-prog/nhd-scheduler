@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.90 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.93 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -15119,6 +15119,9 @@ var _KID_REV_SUBJ=['수학 50일(상)','공통수학1','수학 50일(하)','전�
 function _kidRe(flag, stale){ if(!settings[flag]) return true; if(stale){ window.__kidRevertSeen=true; return true; } return false; }
 function _kidHasId(s,id){ return (data[s]||[]).some(function(r){ return r&&r.id===id; }); }
 function _kidGenericReview(){
+  /* 12/16: 서버(Firebase) 데이터를 실제로 받은 뒤에만 고치기 실행 — 6초 시간초과로 '받은 셈' 치고
+     이 기기의 옛 데이터·처음 계획표 위에서 고치기가 돌면 체크가 풀린 일정이 저장될 수 있었음 */
+  if(!window._fbReady && !window.__kidTestNoFb) return false;
   var changed=false;
   _KID_REV_SUBJ.forEach(function(s){ var rows=data[s]; if(!Array.isArray(rows)) return;
     rows.forEach(function(r){ if(!r||typeof r.topic!=='string') return;
@@ -15298,6 +15301,36 @@ function _kidGenericReview(){
     settings.kidMig1216kd=1; changed=true; }
   if(window.__kidRevertSeen && !window.__kidRevertToast){ window.__kidRevertToast=true;
     setTimeout(function(){ try{ showToast('⚠ 옛 버전 파일이 켜진 기기가 일정을 예전 것으로 되돌려서 다시 맞췄어요 — 휴대폰·PC 모두 새 파일로 열어 주세요'); }catch(e){} },1500); }
+  /* 12/16: 수학 50일(상) 남은 강의(27강~) — 평일 1강 · 주말 2강, 12/19~12/20 여행으로 쉼 (한 번만) */
+  if(!settings.kidMig1216m && window.__kidFbSettled){ (function(){ var a=data['수학 50일(상)']; if(!Array.isArray(a)) return;
+    var und=a.filter(function(r){ return r&&!r.review0&&r.plannedDate; });
+    var d='2026-12-16', used=0;
+    function cap(x){ var w=new Date(x+'T00:00:00').getDay(); return (w===0||w===6)?2:1; }
+    function skip(x){ return x==='2026-12-19'||x==='2026-12-20'; }
+    while(skip(d)) d=addDays(d,1);
+    und.forEach(function(r){ if(used>=cap(d)){ d=addDays(d,1); while(skip(d)) d=addDays(d,1); used=0; } r.plannedDate=d; used++; });
+    try{ _kidSortRows('수학 50일(상)'); }catch(e){}
+  })(); settings.kidMig1216m=1; changed=true; }
+  /* 12/16: 수학 50일(상) 이미 한 강의(26강까지)는 수강 예정일을 실제 수강일로 맞춤 (한 번만) */
+  if(!settings.kidMig1216ma && window.__kidFbSettled){ (function(){ var a=data['수학 50일(상)']; if(!Array.isArray(a)) return;
+    a.forEach(function(r){ if(r&&r.review0&&r.actualDate&&r.plannedDate!==r.actualDate) r.plannedDate=r.actualDate; });
+    try{ _kidSortRows('수학 50일(상)'); }catch(e){}
+  })(); settings.kidMig1216ma=1; changed=true; }
+  /* 12/16(복구): 수학 50일(상) 체크가 모두 풀린 채 다시 배치된 문제 — 01~26강을 실제 수강일로 완료 복구하고
+     27강부터 평일 1강 · 주말 2강(12/19~20 여행 쉼)으로 다시 배치. 01강이 미완료일 때만 (한 번만) */
+  if(!settings.kidMig1216mr && window.__kidFbSettled){ (function(){ var a=data['수학 50일(상)']; if(!Array.isArray(a)) return;
+    var no=function(r){ var m=/교재 (\d+)(-1)?강/.exec((r&&r.topic)||''); return m?(m[2]?(+m[1])+0.5:+m[1]):0; };
+    var r1=a.find(function(r){ return no(r)===1; }); if(!r1||r1.review0) return;
+    var D={1:'11-12',2:'11-13',3:'11-14',4:'11-14',5:'11-16',6:'11-16',7:'11-17',8:'11-17',9:'11-18',10:'11-18',11:'11-19',12:'11-19',
+      13:'11-21',14:'11-21',15:'11-21',16:'11-21',17:'11-24',18:'11-24',19:'11-25',20:'11-25',21:'11-29',22:'11-29',23:'12-01',24:'12-01',25:'12-10',26:'12-10'};
+    a.forEach(function(r){ var n=no(r); if(D[n]){ r.review0=true; r.actualDate=r.plannedDate='2026-'+D[n]; } });
+    var und=a.filter(function(r){ return r&&!r.review0; }).sort(function(x,y){ return no(x)-no(y); });
+    var d='2026-12-16', used=0;
+    function cap(x){ var w=new Date(x+'T00:00:00').getDay(); return (w===0||w===6)?2:1; }
+    function skip(x){ return x==='2026-12-19'||x==='2026-12-20'; }
+    und.forEach(function(r){ if(used>=cap(d)){ d=addDays(d,1); while(skip(d)) d=addDays(d,1); used=0; } r.plannedDate=d; used++; });
+    try{ _kidSortRows('수학 50일(상)'); }catch(e){}
+  })(); settings.kidMig1216mr=1; settings.kidMig1216m=1; settings.kidMig1216ma=1; changed=true; }
   return changed;
 }
 var _kidRevT=null;
