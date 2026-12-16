@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.83 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.89 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -2378,6 +2378,8 @@ function _lecNoCell(row) {
   if (m) return m[1] + '강';
   m = t.match(/Day\s*(\d+)/);
   if (m) return 'Day ' + m[1];
+  /* 12/16: 주제에 번호가 없는 줄은 강의 번호 칸 값('1일차' 등)을 그대로 */
+  if (/^\d+일차$/.test(String(row.lectureNo || ''))) return row.lectureNo;
   return '';
 }
 function _itemLabel(subj, row) {
@@ -15202,6 +15204,88 @@ function _kidGenericReview(){
     try{ var ot=a.find(function(r){ return r&&/^OT\b/.test(r.topic||''); }), sp=settings.subjectPhases&&settings.subjectPhases['공통수학1'];
       if(ot&&sp&&sp.phases&&sp.phases[sp.current||0]) sp.phases[sp.current||0].skipIfTopic=ot.topic; }catch(e){}
   })(); settings.kidMig1215c=1; changed=true; }
+  /* 12/16: 토익 1/1 시작 · Day 5개마다 복습 1일 (5+1) · 전기기능사 시험 주(1/15~1/20)는 쉼 · 끝에 1회독 총복습 2일 (한 번만)
+     이미 체크한 Day는 날짜·체크 그대로, 나머지 토익 줄(2회독·주말 정리 등)은 없앰 */
+  if(!settings.kidMig1216t && window.__kidFbSettled){ (function(){ var a=data['토익 기출보카']; if(!Array.isArray(a)) return;
+    var byN={};
+    a.forEach(function(r){ var m=r&&/^Day (\d+)\b/.exec((r.topic||'').trim()); if(!m) return; var n=+m[1]; if(n<1||n>30) return; if(!byN[n]||(r.review0&&!byN[n].review0)) byN[n]=r; });
+    var NUM='①②③④⑤⑥', out=[], d='2027-01-01', k=0;
+    function nextDay(){ var x=d; d=addDays(d,1); while(d>='2027-01-15'&&d<='2027-01-20') d=addDays(d,1); return x; }
+    function blank(id,topic,ln){ return {id:id,lectureNo:ln,topic:topic,plannedDate:'',actualDate:'',review0:false,review1Date:'',review1Check:false,review2Date:'',review2Check:false,review3Date:'',review3Check:false,memo:''}; }
+    for(var n=1;n<=30;n++){ var dn='Day '+(n<10?'0':'')+n, r=byN[n];
+      if(r&&r.review0){ r.topic=dn; r.lectureNo=dn; out.push(r); }
+      else { var x=r||blank(1797600000000+n+.5,dn,dn); x.topic=dn; x.lectureNo=dn; x.plannedDate=nextDay(); out.push(x); }
+      if(n%5===0){ var f=n-4; var rv=blank(1797700000000+(++k)+.5,'🔁 복습 '+NUM[n/5-1]+' Day '+(f<10?'0':'')+f+'~'+(n<10?'0':'')+n+' (셀프 테스트 → 틀린 단어만 다시 외우기)','복습');
+        rv.plannedDate=nextDay(); out.push(rv); } }
+    [1,2].forEach(function(j){ var t=blank(1797700000100+j+.5,'1회독 총복습 '+j+'/2 (Day '+(j===1?'01~15':'16~30')+' 틀린 단어만)','총복습'); t.plannedDate=nextDay(); out.push(t); });
+    data['토익 기출보카']=out;
+  })(); settings.kidMig1215t=1; settings.kidMig1215t2=1; settings.kidMig1215t3=1; settings.kidMig1216t=1; changed=true; }
+  /* 12/16: 토익 2회독 — 1회독 총복습(2/13) 다음 날부터 하루 Day 2개씩 15일 (2/14~2/28, 입학 전 끝) · 한 번만 */
+  if(!settings.kidMig1216t2 && settings.kidMig1216t && window.__kidFbSettled){ (function(){ var a=data['토익 기출보카']; if(!Array.isArray(a)) return;
+    if(a.some(function(r){ return r&&/^2회독 Day/.test(r.topic||''); })) return;
+    var last=a.reduce(function(m,r){ return (r&&r.plannedDate>m)?r.plannedDate:m; },'2027-02-13'), d=addDays(last,1);
+    for(var n=1;n<=30;n++){ var dn=(n<10?'0':'')+n;
+      a.push({id:1797800000000+n+.5,lectureNo:'2회독 '+dn,topic:'2회독 Day '+dn+' (셀프 테스트 먼저 → 틀린 단어만 다시 외우기)',plannedDate:d,actualDate:'',review0:false,
+        review1Date:'',review1Check:false,review2Date:'',review2Check:false,review3Date:'',review3Check:false,memo:''});
+      if(n%2===0) d=addDays(d,1); }
+  })(); settings.kidMig1216t2=1; changed=true; }
+  /* 12/16: 컴활2급 실기 — 시험 끝(12/5·12/6), 12/29 발표까지 '강의 없이 실습'으로 유지 (한 번만)
+     · 지난 날짜(12/15까지)에 체크 안 된 줄 = 이미 한 것 → 완료로 (완료 날짜 = 원래 날짜)
+     · 12/16 이후 남은 옛 줄은 없애고, 12/17~12/29 유지 일정으로 새로 넣음 */
+  if(!settings.kidMig1216k2 && window.__kidFbSettled){ (function(){ var S='컴활2급 실기', a=data[S]; if(!Array.isArray(a)) return;
+    a.forEach(function(r){ var pd=false; try{ pd=_kidPending(r); }catch(e){} if(r&&!r.review0&&!pd&&r.plannedDate&&r.plannedDate<'2026-12-16'){ r.review0=true; if(!r.actualDate) r.actualDate=r.plannedDate; } });
+    for(var i=a.length-1;i>=0;i--){ var r=a[i]; if(r&&!r.review0&&r.plannedDate&&r.plannedDate>='2026-12-16') a.splice(i,1); }
+    var P='[유지] ', T=' (강의 없이 1문제씩 · 막히면 그 부분만 강의 · 막힌 함수 메모)';
+    var L=[
+      ['2026-12-17','계산작업 1 기본함수 · 2 데이터베이스함수 + 기타작업 매크로'],
+      ['2026-12-18','계산작업 3 날짜시간 · 4 통계 + 분석작업 피벗테이블'],
+      ['2026-12-19','과년도 출제문제 1회 실전 (40분 시간 재기) + 오답 확인',1],
+      ['2026-12-20','계산작업 5 수학 · 6 문자열 + 기본작업 고급필터'],
+      ['2026-12-21','계산작업 7 COUNTIF · 8 SUMIF + 기본작업 조건부서식'],
+      ['2026-12-22','계산작업 9 CHOOSE · 10 찾기참조 개념 + 분석작업 부분합·데이터표'],
+      ['2026-12-23','계산작업 11 찾기참조 문제 · 12 논리 1 + 기타작업 차트'],
+      ['2026-12-24','계산작업 13 논리 2 · 14 기타함수 + 분석작업 시나리오·목표값찾기'],
+      ['2026-12-25','막힌 함수만 다시 + 기본작업 셀서식·표시형식'],
+      ['2026-12-26','과년도 출제문제 1회 실전 (40분 시간 재기) + 오답 확인',1],
+      ['2026-12-27','막힌 함수만 다시 + 분석작업 정렬·통합'],
+      ['2026-12-28','계산작업 아무 함수 3문제 + 기본작업 자료입력 속도·참조'],
+      ['2026-12-29','최종 결과 확인 → 합격이면 컴활2급 실기 완료 / 불합격이면 1월 시험 접수 + 막힌 함수 메모로 본격 일정',2]
+    ];
+    L.forEach(function(x,k){ a.push({id:1797900000000+k+.5,lectureNo:'유지',topic:x[2]===2?x[1]:P+x[1]+(x[2]?'':T),plannedDate:x[0],actualDate:'',review0:false,
+      review1Date:'',review1Check:false,review2Date:'',review2Check:false,review3Date:'',review3Check:false,memo:''}); });
+    try{ _kidSortRows(S); }catch(e){}
+    settings.subjectExamDates=Object.assign({},settings.subjectExamDates||{},{'컴활2급 실기':'2026-12-29'});
+  })(); settings.kidMig1216k2=1; changed=true; }
+  /* 12/16(2): 컴활2급 실기 처음부터 다시 — 옛 줄은 모두 지우고 유지 일정 13줄만, 12/16 첫날 (결과 확인은 발표일 12/29) · 한 번만 */
+  if(!settings.kidMig1216k3 && window.__kidFbSettled){ (function(){ var S='컴활2급 실기';
+    var P='[유지] ', T=' (강의 없이 1문제씩 · 막히면 그 부분만 강의 · 막힌 함수 메모)';
+    var L=[
+      ['2026-12-16','계산작업 1 기본함수 · 2 데이터베이스함수 + 기타작업 매크로'],
+      ['2026-12-17','계산작업 3 날짜시간 · 4 통계 + 분석작업 피벗테이블'],
+      ['2026-12-18','과년도 출제문제 1회 실전 (40분 시간 재기) + 오답 확인',1],
+      ['2026-12-19','계산작업 5 수학 · 6 문자열 + 기본작업 고급필터'],
+      ['2026-12-20','계산작업 7 COUNTIF · 8 SUMIF + 기본작업 조건부서식'],
+      ['2026-12-21','계산작업 9 CHOOSE · 10 찾기참조 개념 + 분석작업 부분합·데이터표'],
+      ['2026-12-22','계산작업 11 찾기참조 문제 · 12 논리 1 + 기타작업 차트'],
+      ['2026-12-23','계산작업 13 논리 2 · 14 기타함수 + 분석작업 시나리오·목표값찾기'],
+      ['2026-12-24','막힌 함수만 다시 + 기본작업 셀서식·표시형식'],
+      ['2026-12-25','과년도 출제문제 1회 실전 (40분 시간 재기) + 오답 확인',1],
+      ['2026-12-26','막힌 함수만 다시 + 분석작업 정렬·통합'],
+      ['2026-12-27','계산작업 아무 함수 3문제 + 기본작업 자료입력 속도·참조'],
+      ['2026-12-29','최종 결과 확인 → 합격이면 컴활2급 실기 완료 / 불합격이면 1월 시험 접수 + 막힌 함수 메모로 본격 일정',2]
+    ];
+    data[S]=L.map(function(x,k){ return {id:1797910000000+k+.5,lectureNo:(k+1)+'일차',topic:x[2]===2?x[1]:P+x[1]+(x[2]?'':T),plannedDate:x[0],actualDate:'',review0:false,
+      review1Date:'',review1Check:false,review2Date:'',review2Check:false,review3Date:'',review3Check:false,memo:''}; });
+    settings.subjectExamDates=Object.assign({},settings.subjectExamDates||{},{'컴활2급 실기':'2026-12-29'});
+  })(); settings.kidMig1216k2=1; settings.kidMig1216k3=1; changed=true; }
+  /* 12/16(3): 컴활2급 실기 줄 이름을 짧게 (꼬리말 없이) · 한 번만 */
+  if(!settings.kidMig1216k4 && settings.kidMig1216k3 && window.__kidFbSettled){ (function(){ var a=data['컴활2급 실기']; if(!Array.isArray(a)) return;
+    var N=['계산 1 기본함수 · 2 DB함수 + 매크로','계산 3 날짜시간 · 4 통계 + 피벗테이블','과년도 1회 실전 40분 + 오답','계산 5 수학 · 6 문자열 + 고급필터',
+      '계산 7 COUNTIF · 8 SUMIF + 조건부서식','계산 9 CHOOSE · 10 찾기참조 개념 + 부분합·데이터표','계산 11 찾기참조 문제 · 12 논리 1 + 차트',
+      '계산 13 논리 2 · 14 기타함수 + 시나리오·목표값','막힌 함수 다시 + 셀서식·표시형식','과년도 1회 실전 40분 + 오답','막힌 함수 다시 + 정렬·통합',
+      '아무 함수 3문제 + 자료입력 속도·참조','결과 확인 → 합격이면 완료 / 불합격이면 1월 접수 + 본격 일정'];
+    a.forEach(function(r){ if(!r) return; var k=Math.round((r.id-1797910000000-.5)); if(r.id===1797910000000+k+.5 && k>=0 && k<N.length) r.topic=N[k]; });
+  })(); settings.kidMig1216k4=1; changed=true; }
   return changed;
 }
 var _kidRevT=null;
