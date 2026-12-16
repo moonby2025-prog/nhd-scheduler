@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.10.93 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.02 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -1447,9 +1447,9 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
     <!-- 설정 소탭 네비게이션 -->
     <div class="stab-nav">
       <button class="stab" data-stab="subjects" onclick="switchStab('subjects')">📚 과목</button>
-      <button class="stab" data-stab="schedule" onclick="switchStab('schedule')">📅 스케줄 · 회독</button>
-      <button class="stab" data-stab="misc" onclick="switchStab('misc')">💾 데이터 · 기타</button>
-      <button class="stab" data-stab="guide" onclick="switchStab('guide')">📘 사용법</button>
+      <button class="stab" data-stab="schedule" onclick="switchStab('schedule')">📅 계획</button>
+      <button class="stab" data-stab="misc" onclick="switchStab('misc')">⚙ 기타</button>
+      <button class="stab" data-stab="guide" onclick="switchStab('guide')" style="display:none">📘 사용법</button>
     </div>
 
     <!-- ① 과목 설정 -->
@@ -1457,7 +1457,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
       <div class="settings-section">
         <h2>📚 과목 추가 · 관리</h2>
         <div style="background:var(--green-l);border:1px solid var(--green);border-radius:8px;padding:8px 14px;margin-bottom:12px;font-size:12px;color:var(--text2)">
-          <strong style="color:var(--green)">시작 순서:</strong> ① 과목·교재·범위 입력 → ② 스케줄 탭에서 요일 설정 → ③ 예정일 자동 채우기
+          <strong style="color:var(--green)">시작 순서:</strong> ① 여기서 과목·강의 범위 입력 → ② 📅 계획 탭에서 요일·강 수 정하기 → ③ 「✦ 다시 짜기」
         </div>
         <div id="subject-list-ui" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
         <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px">
@@ -1593,14 +1593,14 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
           <button class="plan-method" data-plan-m="range" onclick="switchPlanMethod('range')"><b>🎯 기간 안에 몰아서</b><span>시험 직전, 정한 기간에 하루 N강</span></button>
         </div>
         <div class="plan-panel" id="plan-m-pattern">
-        <p>요일·시작일·하루 강의 수(강/일)를 설정하고 자동 채우기를 누르면 수강 예정일이 채워집니다.</p>
+        <p>요일·시작일·하루 강의 수(강/일)를 정하고 과목 줄 끝의 <b>「✦ 다시 짜기」</b>를 누르면 <b>오늘부터 남은 강의만</b> 다시 배정돼요. 완료한 강의 날짜는 그대로예요. 요일마다 강 수가 다르면 강/일 옆 <b>＋</b>로 줄을 추가해 그 요일과 강 수를 고르세요.</p>
         <div id="schedule-pattern-grid" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-green" onclick="applySchedulePatterns()">📅 예정일 자동 채우기</button>
           <button class="btn" onclick="applySchedulePatterns(true)">🔄 전체 덮어쓰기</button>
           <button class="btn btn-red" onclick="clearAllPlannedDates()">🗑 예정일 전체 초기화</button>
         </div>
-        <p style="margin-top:8px;font-size:10px;color:var(--text3)">※ 자동 채우기: 비어있는 날짜만 채웁니다. &nbsp;전체 덮어쓰기: 기존 날짜도 모두 새로 계산합니다.</p>
+        
       </div>
         <div class="plan-panel" id="plan-m-time">
           <div style="margin-top:12px">
@@ -3108,10 +3108,43 @@ function _simulateReassignLastDate(sub) {
   let last = null;
   for (let i = 0; i < remaining; i++) {
     last = toDS(cursor);
-    if (++placedToday >= perDay) { cursor.setDate(cursor.getDate()+1); snap(); placedToday = 0; }
+    if (++placedToday >= _patCap(pat, cursor)) { cursor.setDate(cursor.getDate()+1); snap(); placedToday = 0; }
   }
   return last;
 }
+// [12/16] 주말(토·일)은 따로 정한 강 수 — 없으면 하루 강 수와 같음
+/* [12/16] 요일별 강 수: pat.dayRules = [{days:[요일], n:강}] — 고른 요일은 그 줄의 강 수, 나머지 요일은 기본 강/일 */
+function _patRules(pat) {
+  if (!pat) return [];
+  if (!Array.isArray(pat.dayRules)) pat.dayRules = [];
+  if (pat.perWeekend > 0 && !pat.dayRules.length) { pat.dayRules.push({ days:[6,0], n: parseInt(pat.perWeekend) }); }
+  delete pat.perWeekend;
+  if (!Array.isArray(pat.days)) pat.days = [];
+  pat.dayRules.forEach(r => { if (!Array.isArray(r.days)) r.days = r.days ? Object.values(r.days) : []; r.days.forEach(d => { if (!pat.days.includes(d)) pat.days.push(d); }); });
+  return pat.dayRules;
+}
+function _patRuleRowsHTML(s, pat, sid, color) {
+  const R = _patRules(pat);
+  return R.map((r, i) => {
+    const chips = [1,2,3,4,5,6,0].map(d => { const on = r.days.includes(d);
+      return `<button data-spat-rule-day="${sid}|${i}|${d}" style="width:24px;height:24px;border-radius:50%;border:1px solid ${on?color:'var(--border2)'};
+        background:${on?color:'var(--surface)'};color:${on?'#fff':'var(--text3)'};font-size:10px;font-weight:${on?'700':'400'};cursor:pointer;font-family:inherit;
+        display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0">${DAY_LABELS[d]}</button>`; }).join('');
+    return `<div style="display:grid;grid-template-columns:104px 186px 118px 96px 1fr;column-gap:10px;align-items:center;
+      margin:-3px 0 0 18px;padding:5px 12px;border:1px dashed var(--border2);border-radius:7px;background:var(--surface2)">
+      <span style="font-size:11px;color:var(--text3)">└ 이 요일은</span>
+      <div style="display:flex;gap:3px">${chips}</div>
+      <span></span>
+      <div style="display:flex;align-items:center;gap:3px">
+        <input type="number" min="1" max="20" value="${r.n||1}" data-spat-rule-n="${sid}|${i}"
+          style="width:36px;border:1px solid ${color}80;border-radius:4px;padding:2px 4px;font-size:11px;font-weight:700;background:var(--surface);color:${color};outline:none;font-family:inherit;text-align:center">
+        <span style="font-size:10px;color:var(--text3)">강/일</span>
+        <button data-spat-rule-del="${sid}|${i}" title="이 줄 삭제" style="width:22px;height:22px;margin-left:4px;border:1px solid var(--border2);border-radius:50%;
+          background:var(--surface);color:var(--text3);font-size:14px;line-height:1;cursor:pointer;padding:0;font-family:inherit">－</button>
+      </div><span></span></div>`;
+  }).join('');
+}
+function _patCap(pat, cur) { const pd = (pat && pat.perDay > 0) ? parseInt(pat.perDay) : 1; const w = cur.getDay(); let n = pd; _patRules(pat).forEach(r => { if (r.days.includes(w) && r.n > 0) n = parseInt(r.n); }); return n; }
 function _subjHasPattern(sub) {
   const base = getBaseSubject(sub);
   const p = (settings.schedulePatterns||{})[sub] || (settings.schedulePatterns||{})[base];
@@ -5319,8 +5352,8 @@ function renderToday() {
     const _blkUndone = _blkItems.filter(i => !_todayItemDone(i)).length;
     const _blkMissBtn = _blkUndone > 0
       ? (_multi
-          ? `<button class="today-subj-miss-btn" onclick="activateMissionModeForBase('${encodeURIComponent(_blkBase)}')">⚡ 밀기</button>`
-          : `<button class="today-subj-miss-btn" onclick="activateMissionModeForSubj('${encodeURIComponent(blk[0])}')">⚡ 밀기</button>`)
+          ? `<button class="today-subj-miss-btn" onclick="activateMissionModeForBase('${encodeURIComponent(_blkBase)}')">⏭ 미루기</button>`
+          : `<button class="today-subj-miss-btn" onclick="activateMissionModeForSubj('${encodeURIComponent(blk[0])}')">⏭ 미루기</button>`)
       : '';
     const _blkName = _multi ? String(_blkBase).replace(/&/g,'&amp;').replace(/</g,'&lt;') : subjDispHTML(blk[0]);
 
@@ -6702,6 +6735,9 @@ function renderSubject() {
   const _baseCols = isMemTab ? MEM_COLS : COLS;
   let activeCols = _baseCols.filter(c => {
     if (_mode === 'simple' && c.hideInSimple) return false;
+    /* [12/16 3단계] 간단 보기: 진행 점·실제 수강일·다음 할 일 칸 숨김 (체크하면 수강일은 자동 기록) · 아이 모드는 ×✂ 칸도 숨김 */
+    if (_mode === 'simple' && !isMemTab && (c.key === 'progress' || c.key === 'actualDate' || c.key === 'nextAction')) return false;
+    if (c.key === 'del' && document.body.classList.contains('kid-locked')) return false;
     if (_mode === 'detailed' && c.hideInDetailed) return false;
     // [v2.3] 과목 회독 수에 따라 회독 열 숨김 (0=수강만 → 회독 전부 숨김)
     const _rc = (typeof reviewCountOf === 'function') ? reviewCountOf(activeTab) : 3;
@@ -10845,8 +10881,9 @@ function renderSchedulePatternGrid() {
     const memWeeks = (pat.memWeeks !== undefined && pat.memWeeks !== null) ? pat.memWeeks : 4;
     const perDay = (pat.perDay && pat.perDay > 0) ? pat.perDay : 1;
     // 요일 버튼 — 24x24
+    const _ruleDays = [].concat(...(_patRules(pat).map(r => r.days)));
     const dayBtns = [1,2,3,4,5,6,0].map(d => {
-      const active = pat.days.includes(d);
+      const active = pat.days.includes(d) && !_ruleDays.includes(d); /* 아래 줄에서 고른 요일은 기본 줄에서 꺼짐 */
       return `<button data-spat-subj="${sid}" data-spat-day="${d}"
         style="width:24px;height:24px;border-radius:50%;border:1px solid ${active?color:'var(--border2)'};
         background:${active?color:'var(--surface)'};color:${active?'#fff':'var(--text2)'};
@@ -10867,7 +10904,7 @@ function renderSchedulePatternGrid() {
           ✦ 생성
         </button>
       </div>` : `<div></div>`;
-    return `<div style="display:grid;grid-template-columns:150px 200px 130px 78px 130px 1fr;
+    return `<div style="display:grid;grid-template-columns:104px 186px 118px 96px auto 1fr;
       column-gap:10px;align-items:center;background:var(--surface);border:1px solid var(--border);
       border-radius:7px;padding:7px 12px;min-width:0">
       <span title="${s}" style="font-size:12px;font-weight:700;color:${color};
@@ -10881,6 +10918,9 @@ function renderSchedulePatternGrid() {
           style="width:36px;border:1px solid var(--border2);border-radius:4px;padding:2px 4px;font-size:11px;font-weight:700;
           background:var(--surface);color:${perDay>1?color:'var(--text)'};outline:none;font-family:inherit;text-align:center">
         <span style="font-size:10px;color:var(--text3);white-space:nowrap">강/일</span>
+        <button data-spat-rule-add="${sid}" title="요일별로 강 수를 다르게 — 줄 추가"
+          style="width:22px;height:22px;margin-left:4px;border:1px solid ${color};border-radius:50%;background:var(--surface);color:${color};
+          font-size:14px;font-weight:700;line-height:1;cursor:pointer;padding:0;font-family:inherit">＋</button>
       </div>
       ${memCell}
       <div style="display:flex;gap:4px;justify-self:end;align-items:center">
@@ -10893,14 +10933,14 @@ function renderSchedulePatternGrid() {
         <button data-spat-apply="${sid}" title="전체 덮어쓰기"
           style="height:24px;padding:0 8px;border:1px solid var(--green);border-radius:4px;
           background:var(--green-l);color:var(--green);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">↻ 덮기</button>
-        <button data-spat-apply-remaining="${sid}" title="미완료만 재배정"
+        <button data-spat-apply-remaining="${sid}" title="오늘부터 남은(체크 안 한) 강의만 다시 배정 · 완료한 강의는 그대로"
           style="height:24px;padding:0 8px;border:1px solid var(--blue);border-radius:4px;
-          background:var(--blue-l);color:var(--blue);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">✦ 미완</button>
+          background:var(--blue-l);color:var(--blue);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">✦ 다시 짜기</button>
         <button data-spat-clear="${sid}" title="예정일 초기화"
           style="width:28px;height:24px;border:1px solid #f5c6c6;border-radius:4px;
           background:var(--red-l);color:var(--red);font-size:11px;cursor:pointer;font-family:inherit;padding:0">🗑</button>
       </div>
-    </div>`;
+    </div>` + _patRuleRowsHTML(s, pat, sid, color);
   }).join('');
 }
 
@@ -10908,7 +10948,10 @@ function toggleDay(subj, day) {
   if (!settings.schedulePatterns[subj]) settings.schedulePatterns[subj] = { days:[], startDate:'' };
   const days = settings.schedulePatterns[subj].days;
   const idx = days.indexOf(day);
-  if (idx >= 0) days.splice(idx, 1);
+  /* [12/16] 요일은 한 줄에만: 아래 줄(요일별 강 수)에 있던 요일을 기본 줄에서 누르면 기본 줄로 옮김 */
+  const _rl = _patRules(settings.schedulePatterns[subj]).find(r => r.days.includes(day));
+  if (_rl) { _rl.days.splice(_rl.days.indexOf(day), 1); if (idx < 0) days.push(day); }
+  else if (idx >= 0) days.splice(idx, 1);
   else days.push(day);
   _markPatDirty(subj);
   autoSave();
@@ -11126,11 +11169,12 @@ function applySchedulePatternsForSubject(subj, overwrite) {
   // 한 슬롯 소비: 하루 perDay강 채워지면 다음 수강일로 이동
   function consumeSlot() {
     placedToday++;
-    if (placedToday >= perDay) advanceCursor();
+    if (placedToday >= _patCap(pat, cursor)) advanceCursor();
   }
   snapToDay();
 
   (data[subj]||[]).forEach(row => {
+    if (row.review0) return; // [12/16] 완료한 강의는 날짜를 건드리지 않음
     if (!overwrite && row.plannedDate) {
       const existing = parseLD(row.plannedDate);
       if (existing >= cursor) {
@@ -11210,7 +11254,7 @@ function applyRemainingForSubject(subj) {
     row.plannedDate = toDS(cursor);
     filled++;
     placedToday++;
-    if (placedToday >= perDay) advanceCursor();
+    if (placedToday >= _patCap(pat, cursor)) advanceCursor();
   });
 
   _clearPatDirty(subj);
@@ -11252,12 +11296,13 @@ function applySchedulePatterns(overwrite) {
     }
     function consumeSlot() {
       placedToday++;
-      if (placedToday >= perDay) advanceCursor();
+      if (placedToday >= _patCap(pat, cursor)) advanceCursor();
     }
 
     snapToDay();
 
     (data[s]||[]).forEach(row => {
+      if (row.review0) return; // [12/16] 완료한 강의는 날짜를 건드리지 않음
       if (!overwrite && row.plannedDate) {
         const existing = parseLD(row.plannedDate);
         if (existing >= cursor) {
@@ -15116,7 +15161,8 @@ function _kidSortRows(subj){
 var _KID_REV_SUBJ=['수학 50일(상)','공통수학1','수학 50일(하)','전기기능사 필기','토익 기출보카'];
 /* 12/16: 옛 버전 파일이 켜진 기기가 저장하면 data가 옛것으로 돌아가는데 고치기 표시(flag)는 남아 다시 안 고쳐졌음
    → 최근 고치기는 '표시가 있어도 데이터가 옛것이면' 다시 적용(_kidRe)하고, 그런 일이 생기면 한 번 안내 */
-function _kidRe(flag, stale){ if(!settings[flag]) return true; if(stale){ window.__kidRevertSeen=true; return true; } return false; }
+/* 12/16(2): 앱에서 직접 고친 일정이 '옛것'으로 오인돼 다시 덮이지 않도록, 고치기는 이제 한 번만 (표시가 있으면 다시 안 함) */
+function _kidRe(flag, stale){ return !settings[flag]; }
 function _kidHasId(s,id){ return (data[s]||[]).some(function(r){ return r&&r.id===id; }); }
 function _kidGenericReview(){
   /* 12/16: 서버(Firebase) 데이터를 실제로 받은 뒤에만 고치기 실행 — 6초 시간초과로 '받은 셈' 치고
@@ -15331,6 +15377,19 @@ function _kidGenericReview(){
     und.forEach(function(r){ if(used>=cap(d)){ d=addDays(d,1); while(skip(d)) d=addDays(d,1); used=0; } r.plannedDate=d; used++; });
     try{ _kidSortRows('수학 50일(상)'); }catch(e){}
   })(); settings.kidMig1216mr=1; settings.kidMig1216m=1; settings.kidMig1216ma=1; changed=true; }
+  /* 12/16: 과목 삭제 — 컴활2급 필기 · 컴활1급 필기 · 수학 50일(하) (일정·체크·설정까지). 옛 버전 기기가 되살리면 1월 말까지는 다시 지움 */
+  (function(){ var DEL=['컴활2급 필기','컴활1급 필기','수학 50일(하)'];
+    var stale=todayStr()<'2027-02-01' && DEL.some(function(t){ return SUBJECTS.indexOf(t)>=0 || data[t]; });
+    if(!(window.__kidFbSettled && _kidRe('kidMig1216del', stale))) return;
+    DEL.forEach(function(t){ SUBJECTS=SUBJECTS.filter(function(x){ return x!==t; }); delete data[t];
+      ['lectureRanges','lectureCounts','nextLectureNo','schedulePatterns','subjectMode','subjectUnit','subjectReviewCount','subjectExamDates','subjectMeta','pausedSubjects','subjectPhases','kidStartAt','textbooks']
+        .forEach(function(k){ if(settings[k]&&typeof settings[k]==='object') delete settings[k][t]; }); });
+    settings.subjects=SUBJECTS.slice();
+    if(settings.subjectGroups) Object.keys(settings.subjectGroups).forEach(function(g){ settings.subjectGroups[g]=(settings.subjectGroups[g]||[]).filter(function(x){ return DEL.indexOf(x)<0; }); if(settings.subjectGroups[g].length<2) delete settings.subjectGroups[g]; });
+    if(DEL.indexOf(activeTab)>=0) activeTab='today';
+    settings.kidMig1216del=1; changed=true; })();
+  /* 12/16 단순화 1단계: 오늘 탭의 통계·몰입 모드(수행으로 전환)는 기본 숨김 (설정 → 데이터·기타 → 오늘 탭에 보일 것에서 다시 켤 수 있음) · 한 번만 */
+  if(!settings.kidMig1216ui && window.__kidFbSettled){ settings.hiddenFeatures=Object.assign({},settings.hiddenFeatures||{},{stats:true,mission:true}); settings.kidMig1216ui=1; changed=true; }
   return changed;
 }
 var _kidRevT=null;
@@ -15746,9 +15805,7 @@ function kidRestorePlan(enc){
   renderSubject=function(){
     var r=orig.apply(this,arguments);
     try{ var s=activeTab, b=s&&data[s]&&_kidPlanBroken(s), el=document.getElementById('subj-progress');
-      if(b&&el) el.insertAdjacentHTML('afterbegin','<div style="margin:0 0 8px;padding:8px 12px;border:1px solid var(--amber);background:var(--amber-l);border-radius:8px;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
-        +'<span>📅 일정이 계획보다 길게 흩어졌어요 — 늦어진 강의 <b>'+b.n+'개</b> · 끝나는 날 '+_kidMD(b.endCur)+' (계획 '+_kidMD(b.endPlan)+')</span>'
-        +'<button class="btn" style="font-size:12px;padding:4px 12px;font-weight:700" onclick="kidRestorePlan(\''+encodeURIComponent(s)+'\')">계획표대로 되돌리기</button></div>');
+      /* 12/16 1단계: 과목 탭 노란 안내는 빼고 🛠 일정 정리 창에서만 */
     }catch(e){}
     return r;
   };
@@ -15758,6 +15815,151 @@ function kidRestorePlan(enc){
     try{ var bs=SUBJECTS.filter(function(s){ return !isPaused(s)&&_kidPlanBroken(s); }); var box=document.querySelector('#sched-fixer .sf-row');
       if(bs.length&&box) box.insertAdjacentHTML('beforebegin','<div class="sf-row"><div class="sf-title">📅 계획보다 길게 흩어진 과목</div><div class="sf-desc">한 번에 처음 계획 날짜로 돌려놓아요 (이미 한 것은 그대로)</div><div class="sf-btns">'
         +bs.map(function(s){ return '<button class="sf-btn main" onclick="closeScheduleFixer();kidRestorePlan(\''+encodeURIComponent(s)+'\')">'+_kidEsc(s)+' 되돌리기</button>'; }).join('')+'</div></div>');
+    }catch(e){}
+    return r;
+  };
+})();
+
+// [12/16] 계획 세우기 — 요일별 강 수 줄 (＋ 추가 · － 삭제 · 요일 고르기 · 강 수)
+(function(){
+  function done(subj, msg){ try{ _markPatDirty(subj); }catch(e){} autoSave(); renderSchedulePatternGrid(); if(msg) showToast(msg); }
+  function pat(subj){ settings.schedulePatterns=settings.schedulePatterns||{}; if(!settings.schedulePatterns[subj]) settings.schedulePatterns[subj]={days:[],startDate:''}; return settings.schedulePatterns[subj]; }
+  document.addEventListener('click', function(e){
+    var b=e.target.closest('[data-spat-rule-add],[data-spat-rule-del],[data-spat-rule-day]'); if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if(b.hasAttribute('data-spat-rule-add')){ var s=decodeURIComponent(b.getAttribute('data-spat-rule-add')), P=pat(s), R=_patRules(P);
+      R.push({days:[], n:(parseInt(P.perDay)||1)+1}); done(s,'줄을 추가했어요 — 요일을 고르고 강 수를 정하세요'); return; }
+    if(b.hasAttribute('data-spat-rule-del')){ var t=b.getAttribute('data-spat-rule-del').split('|'), s2=decodeURIComponent(t[0]); _patRules(pat(s2)).splice(+t[1],1); done(s2,'줄을 지웠어요'); return; }
+    var u=b.getAttribute('data-spat-rule-day').split('|'), s3=decodeURIComponent(u[0]), i=+u[1], d=+u[2], P3=pat(s3), R3=_patRules(P3), r=R3[i]; if(!r) return;
+    var k=r.days.indexOf(d);
+    if(k>=0) r.days.splice(k,1);
+    else { R3.forEach(function(o,j){ if(j!==i){ var q=o.days.indexOf(d); if(q>=0) o.days.splice(q,1); } }); r.days.push(d);
+      if(!Array.isArray(P3.days)) P3.days=[]; if(P3.days.indexOf(d)<0) P3.days.push(d); }
+    done(s3);
+  }, true);
+  document.addEventListener('change', function(e){
+    var inp=e.target.closest('[data-spat-rule-n]'); if(!inp) return;
+    var t=inp.getAttribute('data-spat-rule-n').split('|'), s=decodeURIComponent(t[0]), r=_patRules(pat(s))[+t[1]]; if(!r) return;
+    r.n=Math.max(1,parseInt(inp.value)||1); done(s,'「✦ 다시 짜기」를 누르면 오늘부터 남은 강의에 적용돼요');
+  }, true);
+})();
+
+// [12/16] 서버(Firebase)에 연결되지 않으면 머리말에 표시 — 미리보기·오프라인에서는 실제 일정이 아니고, 일정 고치기도 실행되지 않음
+setTimeout(function(){ try{ if(window._fbReady) return; var el=document.getElementById('sync-badge'); if(!el) return;
+  el.innerHTML='⚠ 서버 연결 안 됨 · 실제 일정 아님'; el.style.color='var(--red)'; el.title='Chrome 북마크로 연 앱이나 아이 기기에서 확인하세요. 이 화면에서는 일정 변경이 적용·저장되지 않아요.';
+  var keep=setInterval(function(){ if(window._fbReady){ clearInterval(keep); el.innerHTML='<span class="dot"></span> 자동저장'; el.style.color=''; return; } if(!/서버 연결/.test(el.textContent)){ el.innerHTML='⚠ 서버 연결 안 됨 · 실제 일정 아님'; el.style.color='var(--red)'; } },3000);
+}catch(e){} }, 10000);
+
+// ═══ [학생용] 12/16 단순화 1단계: 안 쓰는 기능 숨기기 · 버튼 합치기 (데이터는 그대로) ═══
+(function(){
+  var css=document.createElement('style'); css.textContent=[
+    '.plan-method[data-plan-m="time"],.plan-method[data-plan-m="range"]{display:none!important}',
+    '[data-spat-daily],[data-spat-apply],[data-spat-clear]{display:none!important}',
+    'div:has(> button[onclick="applySchedulePatterns()"]){display:none!important}',
+    '.kid-tbl-mgmt-off{display:none!important}'
+  ].join('\n'); document.head.appendChild(css);
+  // 과목 탭: 지연경고·시험전불가 숫자 카드 빼기, 표 아래 관리 버튼(행 추가·범위·회독 재계산·상세 보기)은 「⋯ 표 관리」 안으로
+  var orig=renderSubject;
+  renderSubject=function(){
+    var r=orig.apply(this,arguments);
+    try{
+      document.querySelectorAll('.subj-hero-stat').forEach(function(x){ var l=x.querySelector('.subj-hero-stat-label'); if(l&&/지연경고|시험전불가/.test(l.textContent)) x.remove(); });
+      var ab=document.querySelector('button[onclick="addRow()"]'), tb=ab&&ab.parentElement;
+      if(tb&&!tb.__kidWrapped){ tb.__kidWrapped=1; if(!window.__kidTblMgmt) tb.classList.add('kid-tbl-mgmt-off');
+        var t=document.createElement('button'); t.className='btn'; t.style.cssText='font-size:11px;padding:3px 10px;margin:4px 0';
+        t.textContent=window.__kidTblMgmt?'⋯ 표 관리 닫기':'⋯ 표 관리 (행 추가 · 범위 · 회독 재계산 · 상세 보기)';
+        t.onclick=function(){ window.__kidTblMgmt=!window.__kidTblMgmt; tb.classList.toggle('kid-tbl-mgmt-off',!window.__kidTblMgmt); t.textContent=window.__kidTblMgmt?'⋯ 표 관리 닫기':'⋯ 표 관리 (행 추가 · 범위 · 회독 재계산 · 상세 보기)'; };
+        tb.parentElement.insertBefore(t,tb); }
+    }catch(e){}
+    return r;
+  };
+})();
+
+// ═══ [학생용] 12/16 단순화 2단계: 아이 모드 / 편집 모드 · 설정 3탭 · 페이스 경고 정리 ═══
+// 편집 모드는 기기마다 따로 (아이 기기는 잠긴 채, 부모 PC만 켜 둘 수 있음)
+function _kidEditOn(){ try{ return localStorage.getItem('kid_edit')==='1'; }catch(e){ return false; } }
+function kidSetEdit(on){
+  if(on && !confirm('✏ 편집 모드를 켤까요?\n\n날짜 고치기 · 줄 삭제/나누기 · 다음 날과 합치기 · 표 관리 · 설정을 쓸 수 있어요.\n(이 기기에만 적용 — 아이 기기는 그대로 잠겨 있어요)')) return;
+  try{ localStorage.setItem('kid_edit', on?'1':'0'); }catch(e){}
+  _kidApplyMode(); render(); showToast(on?'✏ 편집 모드 — 끝나면 머리말의 「✏ 편집 중」을 눌러 잠그세요':'🔒 아이 모드 — 체크·타이머·미루기만 돼요');
+}
+function _kidApplyMode(){
+  var on=_kidEditOn(); document.body.classList.toggle('kid-locked',!on);
+  var chip=document.getElementById('kid-mode-chip');
+  if(!chip){ var vb=document.querySelector('#main-title > span'); if(vb){ chip=document.createElement('button'); chip.id='kid-mode-chip'; chip.type='button';
+    chip.style.cssText='margin-left:8px;font:inherit;font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px;cursor:pointer;vertical-align:middle';
+    chip.onclick=function(){ kidSetEdit(!_kidEditOn()); }; vb.parentElement.insertBefore(chip, vb.nextSibling); } }
+  if(chip){ chip.textContent=on?'✏ 편집 중':'🔒 아이 모드'; chip.title=on?'눌러서 잠그기 (아이 모드)':'부모용 편집 모드 켜기';
+    chip.style.border='1px solid '+(on?'var(--amber)':'var(--border2)'); chip.style.background=on?'var(--amber-l)':'var(--surface)'; chip.style.color=on?'var(--amber)':'var(--text3)'; }
+}
+(function(){
+  var css=document.createElement('style'); css.textContent=[
+    /* 아이 모드: 체크·타이머·⏭ 하루 밀기·미루기만 */
+    'body.kid-locked .del-btn,body.kid-locked .split-btn,body.kid-locked .row-sel,body.kid-locked th.g-blank input{visibility:hidden!important}',
+    'body.kid-locked #panel-subject td input:not([type=checkbox]),body.kid-locked #panel-subject td textarea,body.kid-locked #panel-subject td select{pointer-events:none!important}',
+    'body.kid-locked .kid-day-act button:nth-child(n+2){display:none!important}',
+    'body.kid-locked .kid-rest-bar,body.kid-locked .subj-phase-bar,body.kid-locked .kid-tbl-toggle,body.kid-locked .kid-tbl-mgmt-off,body.kid-locked button[onclick^="pauseSubject"]{display:none!important}',
+    'body.kid-locked #panel-settings .stab-nav,body.kid-locked #panel-settings .stab-panel{display:none!important}',
+    'body:not(.kid-locked) #kid-lock-card{display:none!important}'
+  ].join('\n'); document.head.appendChild(css);
+  // 오늘 탭 신호등 바(페이스 ↑ · 마감 임박) 숨김 — 기본 시험일(3/2) 기준이라 실제 계획과 안 맞고, 밀린 것은 「지난 일정 체크」로 충분
+  buildStatusBar=function(){ return null; };
+  // 설정: 아이 모드면 잠금 안내만
+  var oS=renderSettings;
+  renderSettings=function(){ var r=oS.apply(this,arguments);
+    try{ var bar=document.getElementById('settings-status-bar'); if(bar&&!document.getElementById('kid-lock-card')){ var c=document.createElement('div'); c.id='kid-lock-card';
+      c.style.cssText='background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:12px;text-align:center';
+      c.innerHTML='<div style="font-size:15px;font-weight:700;margin-bottom:6px">🔒 아이 모드</div><div style="font-size:12px;color:var(--text3);margin-bottom:12px">설정과 일정 편집은 잠겨 있어요. 공부는 오늘 탭에서 체크·타이머·미루기로 하면 돼요.</div>'
+        +'<button class="btn" onclick="kidSetEdit(true)">✏ 편집 모드 켜기 (부모용)</button>';
+      bar.parentElement.insertBefore(c, bar.nextSibling); }
+      var misc=document.getElementById('stab-misc'); if(misc&&!document.getElementById('kid-guide-link')){ var g=document.createElement('div'); g.id='kid-guide-link'; g.className='settings-section';
+        g.innerHTML='<h2>📘 사용법</h2><p style="font-size:12px;color:var(--text3)">자주 쓰는 흐름 모음</p><button class="btn" onclick="switchStab(\'guide\')">사용법 열기</button>'; misc.appendChild(g); }
+    }catch(e){}
+    return r; };
+  var oR=render; render=function(){ var r=oR.apply(this,arguments); try{ _kidApplyMode(); var t=[...document.querySelectorAll('#panel-subject button')].find(function(x){ return /표 관리/.test(x.textContent); }); if(t) t.classList.add('kid-tbl-toggle'); }catch(e){} return r; };
+  try{ _kidApplyMode(); }catch(e){}
+})();
+
+// ═══ [학생용] 12/16 단순화 3단계: 화면 정리 ═══
+(function(){
+  var css=document.createElement('style'); css.textContent=[
+    /* 오늘 탭: 큰 타이머 → 낮은 가로 카드 (통계를 숨긴 상태 기준) */
+    '#today-dash-strip.no-stats{align-items:stretch;margin-bottom:10px}',
+    '#today-dash-strip.no-stats #today-timer-embed{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:center;gap:4px 14px;padding:10px 14px;min-height:0}',
+    '#today-dash-strip.no-stats .ntw-embed-date{width:100%;text-align:center;margin:0}',
+    '#today-dash-strip.no-stats .ntw-embed-ring{width:auto;height:auto}',
+    '#today-dash-strip.no-stats .ntw-embed-ring svg{display:none}',
+    '#today-dash-strip.no-stats .ntw-embed-ring-center{position:static;transform:none;width:auto}',
+    '#today-dash-strip.no-stats .ntw-embed-time{font-size:26px}',
+    '#today-dash-strip.no-stats .ntw-embed-btn{width:36px;height:36px}',
+    '#today-dash-strip.no-stats .ntw-embed-label{display:none}',
+    /* 과목 탭 요약 한 줄 */
+    '.kid-subj-sum{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;margin-bottom:10px;font-size:13px}',
+    '.kid-subj-sum b{font-size:15px}.kid-subj-sum .ks-bar{flex:1;min-width:120px;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden}',
+    '.kid-subj-sum .ks-bar i{display:block;height:100%;background:var(--green)}.kid-subj-sum .ks-m{color:var(--text3);font-size:12px}'
+  ].join('\n'); document.head.appendChild(css);
+  var orig=renderSubject;
+  renderSubject=function(){
+    var r=orig.apply(this,arguments);
+    try{ var s=activeTab, rows=data[s]; var hero=document.querySelector('#subj-stats .subj-hero');
+      if(hero&&Array.isArray(rows)){
+        var tot=rows.length, done=rows.filter(function(x){ return x&&x.review0; }).length, t=todayStr();
+        var und=rows.filter(function(x){ return x&&!x.review0&&x.plannedDate; }).map(function(x){ return x.plannedDate; }).sort();
+        var end=und.length?und[und.length-1]:'', next=und.find(function(d){ return d>=t; })||'';
+        var ex=(typeof getExamDateFor==='function')?getExamDateFor(s):''; var md=function(d){ return d?(+d.slice(5,7))+'/'+(+d.slice(8,10)):''; };
+        var dd=ex&&ex>=t?Math.round((new Date(ex+'T00:00:00')-new Date(t+'T00:00:00'))/86400000):null;
+        var pct=tot?Math.round(done*100/tot):0;
+        var box=document.createElement('div'); box.className='kid-subj-sum';
+        box.innerHTML='<b>'+done+' / '+tot+'</b><span class="ks-m">완료</span><span class="ks-bar"><i style="width:'+pct+'%"></i></span>'
+          +(end?'<span>끝나는 날 <b style="font-size:13px">'+md(end)+'</b></span>':'<span>✅ 모두 끝</span>')
+          +(next&&next!==t?'<span class="ks-m">다음 공부 '+md(next)+'</span>':'')
+          +(dd!=null&&ex<'2027-03-01'?'<span class="ks-m">시험 D-'+dd+'</span>':'');
+        hero.replaceWith(box);
+      }
+      /* 과목 탭을 새로 열면 오늘(또는 가장 가까운 남은 날) 줄로 스크롤 — 끝난 날들이 위를 다 차지하지 않게 */
+      if(window.__kidLastSubjTab!==s){ window.__kidLastSubjTab=s;
+        setTimeout(function(){ try{ var rows2=[].slice.call(document.querySelectorAll('#panel-subject tr.day-sep-row')); var tg=rows2.find(function(x){ return /오늘|밀림/.test(x.textContent); })||rows2.find(function(x){ return !/✓ 완료/.test(x.textContent); });
+          if(tg){ var y=tg.getBoundingClientRect().top+window.scrollY-140; if(y>200) window.scrollTo({top:y}); } }catch(e){} },60); }
     }catch(e){}
     return r;
   };
