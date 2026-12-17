@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.11 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.13 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -3616,7 +3616,7 @@ function _renderPhaseEditor(subj) {
     const isCur = (p.current || 0) === i;
     const examDaysUI = (() => {
       if (!ph.examEnabled) return '';
-      const mode = ph.examDays === 'schedule' ? 'schedule' : (ph.examDays === 'none' ? 'none' : 'custom');
+      const mode = ph.examDays === 'schedule' ? 'schedule' : (ph.examDays === 'work' ? 'work' : (ph.examDays === 'none' ? 'none' : 'custom'));
       const dayChips = dayNames.map((nm, d) => {
         const on = Array.isArray(ph.examDays) && ph.examDays.includes(d);
         return `<span onclick="_phaseToggleExamDay('${subj.replace(/'/g,"\\'")}',${i},${d})"
@@ -3625,7 +3625,8 @@ function _renderPhaseEditor(subj) {
       }).join('');
       return `<div style="margin-top:6px;padding-left:2px">
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px">
-          <label style="font-size:11px;cursor:pointer"><input type="radio" name="exd${i}" ${mode==='schedule'?'checked':''} onchange="_phaseSetExamDays('${subj.replace(/'/g,"\\'")}',${i},'schedule')"> 스케줄 요일 따름</label>
+          <label style="font-size:11px;cursor:pointer"><input type="radio" name="exd${i}" ${mode==='work'?'checked':''} onchange="_phaseSetExamDays('${subj.replace(/'/g,"\\'")}',${i},'work')"> 이 과목 공부한 날</label>
+          <label style="font-size:11px;cursor:pointer"><input type="radio" name="exd${i}" ${mode==='schedule'?'checked':''} onchange="_phaseSetExamDays('${subj.replace(/'/g,"\\'")}',${i},'schedule')"> 스케줄 요일</label>
           <label style="font-size:11px;cursor:pointer"><input type="radio" name="exd${i}" ${mode==='custom'?'checked':''} onchange="_phaseSetExamDays('${subj.replace(/'/g,"\\'")}',${i},'custom')"> 요일 직접 지정</label>
         </div>
         ${mode==='custom' ? `<div style="display:flex;gap:4px;flex-wrap:wrap">${dayChips}</div>` : ''}
@@ -3657,12 +3658,13 @@ function _renderPhaseEditor(subj) {
               style="width:44px;font-size:12px;padding:2px 4px;border:1px solid var(--border2);border-radius:5px;background:var(--surface);color:var(--text);text-align:center;font-family:inherit"> 강</span>` : ''}
         </div>
         <div style="flex:1;min-width:180px">
-          <div style="font-size:10px;color:var(--text3);margin-bottom:3px">기출문제</div>
-          <label style="font-size:12px;cursor:pointer"><input type="checkbox" ${ph.examEnabled?'checked':''}
-            onchange="_phaseSetField('${subj.replace(/'/g,"\\'")}',${i},'examEnabled',this.checked)"> 이 단계에서 기출 풀기</label>
-          ${ph.examEnabled ? `<input type="text" value="${(ph.examLabel||'').replace(/"/g,'&quot;')}" placeholder="예: 기출 2회분 풀기"
-            onchange="_phaseSetField('${subj.replace(/'/g,"\\'")}',${i},'examLabel',this.value)"
-            style="display:block;margin-top:5px;width:100%;font-size:12px;padding:4px 8px;border:1px solid var(--border2);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;box-sizing:border-box">` : ''}
+          <div style="font-size:10px;color:var(--text3);margin-bottom:3px">📌 매일 루틴 (오늘 탭에 한 줄로 떠요)</div>
+          ${(function(){ const S=subj.replace(/'/g,"\\'"); const k=_phRoutineKey(ph);
+            return `<select onchange="_phaseSetRoutine('${S}',${i},this.value)" style="width:100%;font-size:12px;padding:4px 6px;border:1px solid var(--border2);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit">`
+              + Object.keys(PH_ROUTINES).map(x=>`<option value="${x}" ${x===k?'selected':''}>${PH_ROUTINES[x].t}</option>`).join('') + `</select>`
+              + (k==='custom' ? `<input type="text" value="${(ph.examLabel||'').replace(/"/g,'&quot;')}" placeholder="예: CBT 2회분 풀기"
+                  onchange="_phaseSetField('${S}',${i},'examLabel',this.value)"
+                  style="display:block;margin-top:5px;width:100%;font-size:12px;padding:4px 8px;border:1px solid var(--border2);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;box-sizing:border-box">` : ''); })()}
           ${examDaysUI}
         </div>
       </div>
@@ -3690,6 +3692,31 @@ function _renderPhaseEditor(subj) {
   document.body.appendChild(modal);
 }
 
+/* [12/17] 매일 루틴 고르기 — 문구·배지를 손으로 쓰지 않아도 되게 */
+const PH_ROUTINES = {
+  none:   { t: '없음', on: false },
+  wrong:  { t: '📝 전일 오답 다시풀기', label: '전일 오답 다시풀기', badge: '📝 오답노트' },
+  vocab:  { t: '🧠 전일 복습 + 단어 TEST', label: '전일 복습 + 단어 TEST', badge: '🧠 암기' },
+  exam:   { t: '📄 기출문제 풀기', label: '기출문제 풀기', badge: '📄 기출' },
+  app:    { t: '🧠 학습앱 (탭별 오늘 할 일 끝까지)', label: '학습앱 (탭별 오늘 할 일 끝까지)', badge: '🧠 암기' },
+  custom: { t: '✏ 직접 쓰기…', label: '' }
+};
+function _phRoutineKey(ph) {
+  if (!ph || !ph.examEnabled) return 'none';
+  for (const k in PH_ROUTINES) { const r = PH_ROUTINES[k]; if (r.label && r.label === ph.examLabel) return k; }
+  return 'custom';
+}
+function _phaseSetRoutine(subj, idx, key) {
+  const ph = settings.subjectPhases[subj].phases[idx]; const r = PH_ROUTINES[key] || PH_ROUTINES.none;
+  if (key === 'none') { ph.examEnabled = false; }
+  else {
+    ph.examEnabled = true;
+    if (key === 'custom') { if (_phRoutineKey(ph) !== 'custom') ph.examLabel = ''; delete ph.badge; }
+    else { ph.examLabel = r.label; ph.badge = r.badge; }
+    if (ph.examDays === undefined || ph.examDays === 'none') ph.examDays = 'work';
+  }
+  autoSave(); _renderPhaseEditor(subj);
+}
 function _phaseSetField(subj, idx, field, val) {
   const ph = settings.subjectPhases[subj].phases[idx];
   ph[field] = val;
@@ -3700,7 +3727,7 @@ function _phaseSetField(subj, idx, field, val) {
 }
 function _phaseSetExamDays(subj, idx, mode) {
   const ph = settings.subjectPhases[subj].phases[idx];
-  ph.examDays = mode === 'schedule' ? 'schedule' : [];
+  ph.examDays = mode === 'schedule' ? 'schedule' : (mode === 'work' ? 'work' : []);
   autoSave();
   _renderPhaseEditor(subj);
 }
@@ -15905,7 +15932,7 @@ function _kidApplyMode(){
 })();
 
 // ═══ [학생용] 12/16 개선: 자동 백업 · 옛 버전 기기 막기 · 수학 오답 루틴 합치기 ═══
-var KID_APP_VER=21111; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
+var KID_APP_VER=21113; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
 (function(){
   var css=document.createElement('style'); css.textContent=[
     '#subject-list-ui:not(.show-badges) span[onclick^="toggleSubjectMode"],#subject-list-ui:not(.show-badges) span[onclick^="cycleReviewCount"],#subject-list-ui:not(.show-badges) span[onclick^="togglePauseBase"],#subject-list-ui:not(.show-badges) span[onclick^="openPhaseEditor"]{display:none!important}',
@@ -15999,6 +16026,34 @@ function _kidHasDayRules(s){ try{ var p=settings.schedulePatterns&&settings.sche
     });
     try{ _kidSortRows(s); }catch(e){}
     return { first:first, from:lastOld, to:last, days:Object.keys(days).length, squeeze:squeeze, cap:cap };
+  };
+})();
+
+// [12/17] 학습 단계 단순화: 단계가 하나뿐(또는 없음)인 과목은 「📶 학습 단계」 대신 「📌 매일 루틴」 고르기 한 줄
+function _kidSetRoutine(subj, key){
+  var sp=settings.subjectPhases=settings.subjectPhases||{}; var k=_phaseKey(subj);
+  if(!sp[k]){ k=getBaseSubject(subj); var pd=((settings.schedulePatterns||{})[subj]||{}).perDay||1;
+    sp[k]={current:0, phases:[{id:'ph_'+Date.now(), label:'기본', lectureMode:'new', perDay:pd, examEnabled:false, examDays:'work'}]}; }
+  var ph=sp[k].phases[sp[k].current||0], r=PH_ROUTINES[key]||PH_ROUTINES.none;
+  if(key==='none') ph.examEnabled=false;
+  else if(key==='custom'){ var t=prompt('오늘 탭에 띄울 루틴 문구를 적어 주세요', _phRoutineKey(ph)==='custom'?(ph.examLabel||''):''); if(t===null){ render(); return; } ph.examEnabled=true; ph.examLabel=t.trim()||'매일 루틴'; delete ph.badge; }
+  else { ph.examEnabled=true; ph.examLabel=r.label; ph.badge=r.badge; }
+  if(ph.examEnabled&&(ph.examDays===undefined||ph.examDays==='none')) ph.examDays='work';
+  autoSave(); render(); showToast(key==='none'?'매일 루틴을 껐어요':'📌 매일 루틴: '+(ph.examLabel||''));
+}
+(function(){
+  var orig=_subjPhaseBarHTML;
+  _subjPhaseBarHTML=function(subj){
+    try{ var sp=settings.subjectPhases||{}, k=_phaseKey(subj), p=sp[k];
+      if(p && p.phases && p.phases.length>1) return orig.apply(this, arguments);
+      var ph=p&&p.phases&&p.phases[p.current||0], key=_phRoutineKey(ph), S=subj.replace(/'/g,"\\'");
+      var opts=Object.keys(PH_ROUTINES).map(function(x){ var t=PH_ROUTINES[x].t; if(x==='custom'&&key==='custom') t='✏ '+(ph.examLabel||'직접 쓰기'); return '<option value="'+x+'" '+(x===key?'selected':'')+'>'+t+'</option>'; }).join('');
+      var when=(!ph||!ph.examEnabled)?'':(ph.examDays==='work'||ph.examDays===undefined?'이 과목 공부한 날':ph.examDays==='schedule'?'스케줄 요일':_daysLabel(ph.examDays));
+      return '<div class="subj-phase-bar"><span style="font-size:11px;color:var(--text3);font-weight:700">📌 매일 루틴</span>'
+        +'<select onchange="_kidSetRoutine(\''+S+'\',this.value)" style="font-size:12px;font-weight:600;padding:3px 8px;border:1px solid var(--border2);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;cursor:pointer">'+opts+'</select>'
+        +(when?'<span style="font-size:10px;color:var(--text3)">'+when+' 오늘 탭에 한 줄</span>':'')
+        +'<button onclick="openPhaseEditor(\''+S+'\')" style="margin-left:auto;font-size:10px;padding:2px 8px;border:1px solid var(--border2);border-radius:5px;background:var(--surface);color:var(--text3);cursor:pointer;font-family:inherit" title="요일 정하기 · 단계 여러 개 만들기">⚙ 자세히</button></div>';
+    }catch(e){ return orig.apply(this, arguments); }
   };
 })();
 </script>
