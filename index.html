@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.10 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.11 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -15905,7 +15905,7 @@ function _kidApplyMode(){
 })();
 
 // ═══ [학생용] 12/16 개선: 자동 백업 · 옛 버전 기기 막기 · 수학 오답 루틴 합치기 ═══
-var KID_APP_VER=21110; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
+var KID_APP_VER=21111; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
 (function(){
   var css=document.createElement('style'); css.textContent=[
     '#subject-list-ui:not(.show-badges) span[onclick^="toggleSubjectMode"],#subject-list-ui:not(.show-badges) span[onclick^="cycleReviewCount"],#subject-list-ui:not(.show-badges) span[onclick^="togglePauseBase"],#subject-list-ui:not(.show-badges) span[onclick^="openPhaseEditor"]{display:none!important}',
@@ -15975,6 +15975,31 @@ var KID_APP_VER=21110; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
       if(rs.length>1){ var keep=rs[0]; rs.slice(1).forEach(function(x){ var k=a.indexOf(x); if(k>=0) a.splice(k,1); });
         keep.label=keep.topic='수학 전일 오답 다시풀기 ('+rs.map(function(x){ return getBaseSubject(x.subj)==='공통수학1'?'공통수학1':'50일'; }).join('·')+')'; } }catch(e){}
     return a; };
+})();
+
+// [12/17] 요일별 강 수 규칙(계획 세우기의 ＋ 줄, 예: 토·일 2강)이 있는 과목은 「하루 밀기」를 해도 규칙 유지
+//   → 날짜 묶음을 통째로 옮기지 않고, 밀린 날부터 남은 강의를 요일별 강 수대로 다시 채움 (쉬는 날·시험일 상한 그대로)
+function _kidHasDayRules(s){ try{ var p=settings.schedulePatterns&&settings.schedulePatterns[s]; if(!p) return false; var base=parseInt(p.perDay)||1;
+  return _patRules(p).some(function(r){ return r.days.length && parseInt(r.n)>0 && parseInt(r.n)!==base; }); }catch(e){ return false; } }
+(function(){
+  var orig=_kidShiftFwd;
+  _kidShiftFwd=function(s, ds, sel){
+    if((sel&&sel.length) || !_kidHasDayRules(s)) return orig.apply(this, arguments);
+    var pat=settings.schedulePatterns[s], cap=_kidCap(s, ds);
+    var idx=new Map(); (data[s]||[]).forEach(function(r,i){ idx.set(r,i); });
+    var rows=(data[s]||[]).filter(function(r){ return r&&!r.review0&&r.plannedDate&&r.plannedDate>=ds&&(!cap||r.plannedDate<cap); })
+      .sort(function(a,b){ return a.plannedDate<b.plannedDate?-1:a.plannedDate>b.plannedDate?1:idx.get(a)-idx.get(b); });
+    if(!rows.length) return null;
+    var lastOK=''; if(cap){ var q=ds; for(var i=0;i<400;i++){ q=_kidNextStudy(s,q); if(q>=cap) break; lastOK=q; } }
+    var lastOld=rows[rows.length-1].plannedDate, d=_kidNextStudy(s, ds), used=0, first='', last='', squeeze=false, days={};
+    rows.forEach(function(r){
+      while(used>=_patCap(pat, parseLD(d))){ d=_kidNextStudy(s, d); used=0; }
+      var t=d; if(cap&&t>=cap){ t=lastOK||ds; squeeze=true; }
+      r.plannedDate=t; used++; if(!first) first=t; last=t; days[t]=1;
+    });
+    try{ _kidSortRows(s); }catch(e){}
+    return { first:first, from:lastOld, to:last, days:Object.keys(days).length, squeeze:squeeze, cap:cap };
+  };
 })();
 </script>
 
