@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.06 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.07 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -2382,7 +2382,7 @@ function _lecNoCell(row) {
   /* 12/16: 주제에 번호가 없는 줄은 강의 번호 칸 값('1일차' 등)을 그대로 */
   if (/^\d+일차$/.test(String(row.lectureNo || ''))) return row.lectureNo;
   /* 12/17: 인강 사이트 목록을 붙인 줄(OT · 1-1. … 형식)은 강의 번호 칸 숫자로 'N강' */
-  if (/^\d+$/.test(String(row.lectureNo || '')) && /^(OT\b|\d+-\d+\.)/.test(t)) return row.lectureNo + '강';
+  { const ln = String(row.lectureNo || '').match(/^(\d+)\s*강?$/); if (ln && /^(OT\b|\d+-\d+\.)/.test(t)) return ln[1] + '강'; }
   return '';
 }
 function _itemLabel(subj, row) {
@@ -10527,7 +10527,7 @@ function bulkApply(base) {
     tabs.forEach(t => {
       (data[t] || []).forEach(row => {
         if (parseInt(row.lectureNo) === p.no) {
-          row.topic = p.title;
+          row.topic = _kidCleanTitle(p.title);
           applied++;
         }
       });
@@ -15330,8 +15330,8 @@ function _kidGenericReview(){
     if(!((settings.books||[]).length)) settings.hiddenFeatures=Object.assign({},settings.hiddenFeatures||{},{reading:true});
     settings.kidMig1216rv=1; changed=true; }
   /* 12/17: 붙여넣은 강의 제목 끝의 재생시간(탭·공백으로 떨어진 것)을 '제목 · 1:07:39'로 정리 · 한 번만 */
-  if(!settings.kidMig1217tt && window.__kidFbSettled){ SUBJECTS.forEach(function(t){ (data[t]||[]).forEach(function(r){ if(r&&typeof r.topic==='string'&&/[\t ]{2,}\d{1,2}:\d{2}(:\d{2})?\s*$|\t\d{1,2}:\d{2}/.test(r.topic)) r.topic=_kidCleanTitle(r.topic); }); });
-    settings.kidMig1217tt=1; changed=true; }
+  if(!settings.kidMig1217tt2 && window.__kidFbSettled){ SUBJECTS.forEach(function(t){ (data[t]||[]).forEach(function(r){ if(r&&typeof r.topic==='string'&&/[\t ]{2,}\d{1,2}:\d{2}(:\d{2})?\s*$|\t\d{1,2}:\d{2}/.test(r.topic)) r.topic=_kidCleanTitle(r.topic); }); });
+    settings.kidMig1217tt=1; settings.kidMig1217tt2=1; changed=true; }
   return changed;
 }
 var _kidRevT=null;
@@ -15904,7 +15904,7 @@ function _kidApplyMode(){
 })();
 
 // ═══ [학생용] 12/16 개선: 자동 백업 · 옛 버전 기기 막기 · 수학 오답 루틴 합치기 ═══
-var KID_APP_VER=21106; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
+var KID_APP_VER=21107; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
 (function(){
   var css=document.createElement('style'); css.textContent=[
     '#subject-list-ui:not(.show-badges) span[onclick^="toggleSubjectMode"],#subject-list-ui:not(.show-badges) span[onclick^="cycleReviewCount"],#subject-list-ui:not(.show-badges) span[onclick^="togglePauseBase"],#subject-list-ui:not(.show-badges) span[onclick^="openPhaseEditor"]{display:none!important}',
