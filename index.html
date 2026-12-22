@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.31 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.34 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -8910,8 +8910,8 @@ function getCalEventsOn(dk) {
   });
   if (settings.examDate === dk) out.push({ id: '_exam_global', title: dk === '2027-03-02' ? '🎒 고등학교 입학' : '🎯 시험일', kind: 'exam' });
   Object.keys(settings.subjectExamDates || {}).forEach(sub => {
-    if (settings.subjectExamDates[sub] === dk)
-      out.push({ id: '_exam_' + sub, title: '🎯 ' + sub + (sub === '컴활2급 실기' ? ' 결과 발표' : (sub === '전기기능사 필기' && dk === '2027-01-20') ? ' 시험 (임시)' : ' 시험'), kind: 'exam' });
+    if (settings.subjectExamDates[sub] === dk && (typeof _kidIsExam !== 'function' || _kidIsExam(sub)))
+      out.push({ id: '_exam_' + sub, title: '🎯 ' + sub + (sub === '컴활2급 실기' ? ' 결과 발표' : (typeof _kidTent === 'function' && _kidTent(sub)) ? ' 시험 (임시)' : ' 시험'), kind: 'exam' });
   });
   return out;
 }
@@ -14803,6 +14803,7 @@ _loadStudyLogFromFb();
 (function() {
   const STUDY_EDITOR_PW = '2011'; // ← 기록 수정 비밀번호 여기서 변경
   const PW_KEY = 'nhd_sem_verified';
+  window._kidPwOk = function(v) { return v === STUDY_EDITOR_PW; };
   let _curDate = null;
 
   window.ntwOpenStudyEditor = function() {
@@ -15255,7 +15256,7 @@ function _kidSelOnDay(s,ds){ var rows=data[s]||[], out=[]; try{ if(s===activeTab
 function kidMergeDay(enc,ds){
   var s=decodeURIComponent(enc), rows=data[s]; if(!Array.isArray(rows)) return;
   var sel=_kidSelOnDay(s,ds);
-  var mv=sel.length?sel:rows.filter(function(r){ return r&&!r.review0&&r.plannedDate===ds; }); if(!mv.length) return;
+  var mv=sel.length?sel:rows.filter(function(r){ return r&&!r.review0&&!_kidPinned(s,r)&&r.plannedDate===ds; }); if(!mv.length) return;
   var nxt=null; rows.forEach(function(r){ if(r&&!r.review0&&r.plannedDate>ds&&(!nxt||r.plannedDate<nxt)) nxt=r.plannedDate; });
   if(!nxt) nxt=_kidNextStudy(s,ds);
   _kidSaveUndo(s,'합치기');
@@ -15781,9 +15782,9 @@ function _kidApplyMode(){
         var pct=tot?Math.round(done*100/tot):0;
         var box=document.createElement('div'); box.className='kid-subj-sum';
         box.innerHTML='<b>'+done+' / '+tot+'</b><span class="ks-m">완료</span><span class="ks-bar"><i style="width:'+pct+'%"></i></span>'
-          +(end?'<span>끝나는 날 <b style="font-size:13px">'+md(end)+'</b></span>':(done<tot?'<span style="color:var(--amber)">📅 날짜가 없어요 — 설정 → 계획에서 「✦ 다시 짜기」</span>':'<span>✅ 모두 끝</span>'))
+          +(end?'<span>끝나는 날 <b style="font-size:13px">'+md(end)+'</b></span>':(done<tot?'<span style="color:var(--amber)">📅 날짜가 없어요 — 「⚙ 과목 설정」에서 배정하세요</span>':'<span>✅ 모두 끝</span>'))
           +(next&&next!==t?'<span class="ks-m">다음 공부 '+md(next)+'</span>':'')
-          +(dd!=null&&ex<'2027-03-01'?'<span class="ks-m">'+(s==='컴활2급 실기'?'결과 발표':'시험')+' D-'+dd+'</span>':'');
+          +(dd!=null&&ex<'2027-03-01'?'<span class="ks-m">'+(_kidIsExam(s)?_kidExamWord(s)+(_kidTent(s)?'(임시)':''):'목표')+' D-'+dd+'</span>':'');
         hero.replaceWith(box);
       }
       /* 과목 탭을 새로 열면 오늘(또는 가장 가까운 남은 날) 줄로 스크롤 — 끝난 날들이 위를 다 차지하지 않게 */
@@ -15796,7 +15797,7 @@ function _kidApplyMode(){
 })();
 
 // ═══ [학생용] 12/16 개선: 자동 백업 · 옛 버전 기기 막기 · 수학 오답 루틴 합치기 ═══
-var KID_APP_VER=21131; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
+var KID_APP_VER=21134; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
 (function(){
   var css=document.createElement('style'); css.textContent=[
     '#subject-list-ui:not(.show-badges) span[onclick^="toggleSubjectMode"],#subject-list-ui:not(.show-badges) span[onclick^="cycleReviewCount"],#subject-list-ui:not(.show-badges) span[onclick^="togglePauseBase"],#subject-list-ui:not(.show-badges) span[onclick^="openPhaseEditor"]{display:none!important}',
@@ -15821,10 +15822,10 @@ var KID_APP_VER=21131; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
   var oR=render; render=function(){ var r=oR.apply(this,arguments); try{ if(outdated()) showOld(); }catch(e){} return r; };
 
   /* ── 1. 하루 한 번 자동 백업 (서버 nhdkid_backup/날짜, 14일 보관 · 안 되면 이 기기에 3일) ── */
-  function bkName(ds){ return ds==='before-restore'?'되돌리기 직전 상태':(+ds.slice(5,7))+'/'+(+ds.slice(8,10))+' 아침 상태'; }
+  function bkName(ds){ return ds==='before-restore'?'되돌리기 직전 상태':ds==='before-delete'?'과목 삭제 직전 상태':(+ds.slice(5,7))+'/'+(+ds.slice(8,10))+' 아침 상태'; }
   function snap(){ return JSON.parse(JSON.stringify({data:data, settings:settings, _ts:Date.now()})); }
   function localKeep(ds, obj){ try{ localStorage.setItem('kid_bk_'+ds, JSON.stringify(obj)); var ks=[]; for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('kid_bk_')>=0) ks.push(k.replace(/^.*kid_bk_/,'')); }
-    ks.filter(function(d){ return d!=='before-restore'; }).sort().slice(0,-3).forEach(function(d){ try{ localStorage.removeItem('kid_bk_'+d); }catch(e){} }); }catch(e){} }
+    ks.filter(function(d){ return !/^before-/.test(d); }).sort().slice(0,-3).forEach(function(d){ try{ localStorage.removeItem('kid_bk_'+d); }catch(e){} }); }catch(e){} }
   function daily(){
     if(!window._fbReady||!window._fbDb||outdated()) return;
     var ds=todayStr(); if(window.__kidBkDone===ds) return; window.__kidBkDone=ds;
@@ -15877,7 +15878,7 @@ function _kidHasDayRules(s){ try{ var p=settings.schedulePatterns&&settings.sche
 function _kidReflow(s, from, d, cap){
   var pat=settings.schedulePatterns[s], start=d;
   var idx=new Map(); (data[s]||[]).forEach(function(r,i){ idx.set(r,i); });
-  var rows=(data[s]||[]).filter(function(r){ return r&&!r.review0&&r.plannedDate&&r.plannedDate>=from&&(!cap||r.plannedDate<cap); })
+  var rows=(data[s]||[]).filter(function(r){ return r&&!r.review0&&!_kidPinned(s,r)&&r.plannedDate&&r.plannedDate>=from&&(!cap||r.plannedDate<cap); })
     .sort(function(a,b){ return a.plannedDate<b.plannedDate?-1:a.plannedDate>b.plannedDate?1:idx.get(a)-idx.get(b); });
   if(!rows.length) return null;
   var lastOK=''; if(cap){ var q=start; for(var i=0;i<400&&q<cap;i++){ lastOK=q; q=_kidNextStudy(s,q); } }
@@ -16150,7 +16151,7 @@ function _kidDayMenu(b,e,ds){ var it=[['⏭ 이 날부터 하루 밀기',functio
       var top=btn; while(top.parentElement&&top.parentElement!==grid) top=top.parentElement;
       var nx=top.nextElementSibling; while(nx&&!nx.querySelector('[data-spat-apply-remaining]')&&nx.querySelector('[data-spat-rule-n],[data-spat-rule-del]')){ top=nx; nx=nx.nextElementSibling; }
       var m=_kidPlanSim(s), d=document.createElement('div'); d.className='kid-plan-prev'; d.setAttribute('role','status');
-      var warn=!m?'':[(m.ex&&m.end>m.ex?'⚠ 시험일 '+_kidMD(m.ex)+'을 넘겨요':''),(m.gaps.length?'⚠ 비워 둔 '+m.gaps.join(', ')+'에도 강의가 들어가요':'')].filter(Boolean).join(' · ');
+      var warn=!m?'':[(m.over?'⚠ '+m.over+'강이 시험 전에 다 안 들어가 마지막 날에 몰려요':''),(m.ex&&m.end>m.ex?'목표일 '+_kidMD(m.ex)+'보다 늦어요':''),(m.uneven?'⚠ 날마다 다르게 짠 분량('+m.uneven+'강)이 정한 강 수로 통일돼요':''),(m.gaps.length?'⚠ 비워 둔 '+m.gaps.join(', ')+'에도 강의가 들어가요':'')].filter(Boolean).join(' · ');
       d.innerHTML='<span class="t">'+(m?(m.moved?'남은 '+m.n+'강 중 <b>'+m.moved+'강이 옮겨져요</b> · 끝나는 날 '+(m.curEnd?_kidMD(m.curEnd)+' → ':'')+'<b>'+_kidMD(m.end)+'</b>':'날짜는 그대로예요 · 끝나는 날 '+_kidMD(m.end)):'요일과 시작일을 고르면 결과를 보여 드려요')+(warn?'<small>'+warn+'</small>':'')+'</span>'
         +(m?'<button type="button" class="ok" onclick="applyRemainingForSubject(decodeURIComponent(\''+enc.replace(/'/g,'%27')+'\'))">적용</button>':'')+'<button type="button" onclick="_kidPlanCancel(\''+enc.replace(/'/g,'%27')+'\')">취소</button>';
       top.insertAdjacentElement('afterend',d); });
@@ -16309,7 +16310,7 @@ function _kidFirstLate(s){ var t=todayStr(), f=''; (data[s]||[]).forEach(functio
   var k=kidPushDay; kidPushDay=function(enc,ds){ if(ds<todayStr()){ var f=_kidFirstLate(decodeURIComponent(enc)); if(f&&f<ds&&!_kidSelOnDay(decodeURIComponent(enc),ds).length) ds=f; } return k(enc,ds); }; })();
 /* 밀린 것을 오늘부터 다시 배치하면 언제 끝나는지 (미리 계산만) */
 function _kidForecast(s){ var keep=data[s], sel=selectedRows, f=_kidFirstLate(s), out=null; if(!f) return null; try{ data[s]=JSON.parse(JSON.stringify(keep)); selectedRows=new Set(); var r=_kidMoveToToday(s,f), e=''; data[s].forEach(function(x){ if(x&&!x.review0&&x.plannedDate>e) e=x.plannedDate; }); out={end:e, squeeze:!!(r&&r.squeeze)}; }catch(e){} data[s]=keep; selectedRows=sel; return out; }
-function kidRelay(enc){ var s=decodeURIComponent(enc), f=_kidFirstLate(s), c=_kidForecast(s); if(!f||!c) return; var t=todayStr(), n=data[s].filter(function(r){ return r&&!r.review0&&r.plannedDate&&r.plannedDate<t; }).length, e=data[s].reduce(function(a,r){ return r&&!r.review0&&r.plannedDate>a?r.plannedDate:a; },'');
+function kidRelay(enc){ var s=decodeURIComponent(enc), f=_kidFirstLate(s), c=_kidForecast(s); if(!f||!c) return; var t=todayStr(), n=data[s].filter(function(r){ return r&&!r.review0&&!_kidPinned(s,r)&&r.plannedDate&&r.plannedDate<t; }).length, e=data[s].reduce(function(a,r){ return r&&!r.review0&&r.plannedDate>a?r.plannedDate:a; },'');
   if(!confirm('['+s+'] 밀린 '+n+'개를 오늘부터 순서대로 다시 배치할까요?\n\n· 끝나는 날 '+_kidMD(e)+' → '+_kidMD(c.end)+(c.squeeze?'\n· ⚠ '+(s==='컴활2급 실기'?'발표':'시험')+' 전에 다 못 들어가서 마지막 날에 몰려요':'')+'\n· 이미 한 것이 있으면 먼저 체크해 주세요\n· 1분 안에 되돌릴 수 있어요')) return;
   _kidSaveUndo(s,'다시 배치'); _kidMoveToToday(s,f); autoSave(); render(); _kidUndoBar('밀린 '+n+'개를 오늘부터 다시 배치했어요 (끝나는 날 '+_kidMD(c.end)+')'); }
 function kidLateDone(enc){ var s=decodeURIComponent(enc), t=todayStr(), L=(data[s]||[]).filter(function(r){ return r&&!r.review0&&r.plannedDate&&r.plannedDate<t; }); if(!L.length||!confirm('['+s+'] 밀린 '+L.length+'개를 모두 했어요?\n\n· 원래 날짜에 한 것으로 기록돼요\n· 1분 안에 되돌릴 수 있어요')) return;
@@ -16327,7 +16328,7 @@ function _kidListCheck(enc,id,key,on){ var s=decodeURIComponent(enc), ri=(data[s
     '@media (max-width:640px){.kl{padding:2px 12px 6px}.kl-r{grid-template-columns:26px 44px minmax(0,1fr) 40px;gap:8px}.kl-r.td{margin:0 -12px;padding:5px 12px}.kl-r .m{display:none}.kl-r i.ph{display:inline}.kl-r small.ph{display:block!important}.kl-r .kid-more{grid-column:4;grid-row:1}.kl-r .t small{display:block;margin:0}.kl-h .b{margin-left:0;width:100%}.kl-h .b button{flex:1;min-height:40px}}'
   ].join('\n'); document.head.appendChild(css);
   window.__kidTblEdit=window.__kidTblEdit||{};
-  function mile(r){ return /^(결과 확인|필기 시험|필기 원서 접수)/.test(String(r.topic||'').trim()); }
+  function mile(r){ return _kidIsMile(r); }
   function load(L){ var m=0,u=0; L.forEach(function(r){ if(r.review0||mile(r)) return; var v=_kidMin(r); if(v) m+=v; else u++; }); return _kidLoadText(m,u); }
   function dayTxt(d,w){ var x=parseLD(d); return w?x.getDate()+' '+'일월화수목금토'[x.getDay()]:_kidMD(d); }
   function list(){
@@ -16350,18 +16351,18 @@ function _kidListCheck(enc,id,key,on){ var s=decodeURIComponent(enc), ri=(data[s
       var raw=_kidMinRaw(r), est=raw?0:_kidMinEst(r), meta=p.meta.split(' · ').filter(function(q){ if(!q||/^(\d+시간( \d+분)?|\d+분)$/.test(q)) return false; var e=/^교재 0*(\d+(?:-\d+)?)강$/.exec(q); return !(e&&e[1]===no); }).join(' · ');
       var half=p.main.split(' · '); if(half.length===2&&half[0].replace(/\s/g,'')===half[1].replace(/\s/g,'')) p.main=half[0]; else if(/^Day \d+ · .*복습/.test(p.main)) p.main=p.main.replace(/^Day \d+ · /,'');
       var h='<div class="kl-r'+(on?' on':'')+(same?' same':'')+(td&&!on?' td':'')+'" data-id="'+_kidEsc(r.id)+'"><input type="checkbox" aria-label="완료"'+(on?' checked':'')+' onchange="_kidListCheck(\''+enc+'\',\''+r.id+'\',\'review0\',this.checked)">'
-        +'<span class="d">'+(same||!r.plannedDate?'':td?'오늘':dayTxt(r.plannedDate,short))+'</span><span class="t"><span>'+(mile(r)?'🎯 ':'')+p.main+'</span>'+((meta||raw||est)?'<small'+(meta?'':' class="ph"')+'>'+meta+'<i class="ph">'+((raw||est)?(meta?' · ':'')+(raw?_kidHM(raw):'약 '+_kidHM(est)):'')+'</i></small>':'');
+        +'<span class="d">'+(same||!r.plannedDate?'':td?'오늘':dayTxt(r.plannedDate,short))+'</span><span class="t"><span>'+(mile(r)?'🎯 ':_kidPinned(s,r)?'📌 ':'')+p.main+'</span>'+((meta||raw||est)?'<small'+(meta?'':' class="ph"')+'>'+meta+'<i class="ph">'+((raw||est)?(meta?' · ':'')+(raw?_kidHM(raw):'약 '+_kidHM(est)):'')+'</i></small>':'');
       if(!/-암기$/.test(s)) [1,2,3].forEach(function(n){ var dd=r['review'+n+'Date']; if(n<=rc&&dd) h+='<label class="kid-wb'+(r['review'+n+'Check']?' on':'')+'"><input type="checkbox"'+(r['review'+n+'Check']?' checked':'')+' onchange="_kidListCheck(\''+enc+'\',\''+r.id+'\',\'review'+n+'Check\',this.checked)"><span>'+n+'회독 '+_kidMD(dd)+'</span></label>'; });
       var w=_kidWbHTML(s,r); if(w) h+=w;
       h+='</span><span class="m">'+(raw?_kidHM(raw):est?'약 '+_kidHM(est):'')+'</span>';
-      var it=[]; if(!on&&r.plannedDate){ if(r.plannedDate>=t&&!mile(r)) it.push(['⏭ 1강만 미루기 (하루 분량 유지)',function(){ kidPushOne(enc,r.id); }]); if(!same&&r.plannedDate>=t) it.push(['⏭ '+(td?'오늘':'이 날')+'부터 하루 통째로 밀기',function(){ kidPushDay(enc,r.plannedDate); }]); if(ed){ if(!same&&r.plannedDate>=t) it.push(['⤵ 다음 날과 합치기',function(){ kidMergeDay(enc,r.plannedDate); }]); it.push(['◀ 이 강의만 하루 앞으로',function(){ moveCalEvent(enc,x.i,'plannedDate',-1); render(); }]); it.push(['▶ 이 강의만 하루 뒤로',function(){ moveCalEvent(enc,x.i,'plannedDate',1); render(); }]); } }
+      var it=[]; if(ed&&!on&&_kidPinned(s,r)) it.push(['📌 날짜 고정 풀기',function(){ kidPin(enc,r.id,false); }]); if(!on&&r.plannedDate&&!_kidPinned(s,r)){ if(r.plannedDate>=t) it.push(['⏭ 1강만 미루기 (하루 분량 유지)',function(){ kidPushOne(enc,r.id); }]); if(!same&&r.plannedDate>=t) it.push(['⏭ '+(td?'오늘':'이 날')+'부터 하루 통째로 밀기',function(){ kidPushDay(enc,r.plannedDate); }]); if(ed){ if(!same&&r.plannedDate>=t) it.push(['⤵ 다음 날과 합치기',function(){ kidMergeDay(enc,r.plannedDate); }]); it.push(['◀ 이 강의만 하루 앞으로',function(){ moveCalEvent(enc,x.i,'plannedDate',-1); render(); }]); it.push(['▶ 이 강의만 하루 뒤로',function(){ moveCalEvent(enc,x.i,'plannedDate',1); render(); }]); it.push(['📌 날짜 고정하기',function(){ kidPin(enc,r.id,true); }]); } }
       if(it.length){ menus.push(it); h+='<button type="button" class="kid-more" data-m="'+(menus.length-1)+'" aria-label="메뉴">⋯</button>'; } else h+='<span></span>';
       return h+'</div>';
     }
     function rowsOf(L,short){ return L.map(function(x,i){ return row(x,L[i-1],short); }).join(''); }
     var html='', show=!!window.__kidShowDone[s];
     if(late.length){ var a=late[0].r.plannedDate,z=late[late.length-1].r.plannedDate, all=!!(window.__kidLateAll||{})[s], cut=late.length>8&&!all;
-      html+='<div class="kl late"><div class="kl-h">밀린 것 '+late.length+'개 <small>'+_kidMD(a)+(a!==z?'~'+_kidMD(z):'')+' · 한 것은 체크하세요</small><span class="b"><button type="button" onclick="kidLateDone(\''+enc+'\')">모두 했어요</button><button type="button" class="ok" onclick="kidRelay(\''+enc+'\')">오늘부터 다시 배치</button></span></div>'+rowsOf(cut?late.slice(0,6):late,false)+(cut?'<button type="button" class="kl-more" data-act="late">밀린 것 '+(late.length-6)+'개 더 보기 ▾</button>':'')+'</div>'; }
+      html+='<div class="kl late"><div class="kl-h">밀린 것 '+late.length+'개 <small>'+_kidMD(a)+(a!==z?'~'+_kidMD(z):'')+' · 한 것은 체크하세요</small><span class="b"><button type="button" onclick="kidLateDone(\''+enc+'\')">모두 했어요</button>'+(_kidFirstLate(s)?'<button type="button" class="ok" onclick="kidRelay(\''+enc+'\')">오늘부터 다시 배치</button>':'')+'</span></div>'+rowsOf(cut?late.slice(0,6):late,false)+(cut?'<button type="button" class="kl-more" data-act="late">밀린 것 '+(late.length-6)+'개 더 보기 ▾</button>':'')+'</div>'; }
     if(done.length) html+='<div class="kl"><button type="button" class="kl-more" style="border-top:0" data-act="done" aria-expanded="'+show+'">'+(show?'▴ 끝난 '+done.length+'개 접기':'▾ 끝난 '+done.length+'개 보기')+'</button>'+(show?rowsOf(done,false):'')+'</div>';
     var w0=addDays(t,-parseLD(t).getDay());
     order.forEach(function(k){ var L=wk[k], l=load(L.map(function(x){ return x.r; })), nm=k===w0?'이번 주':k===addDays(w0,7)?'다음 주':'', from=L[0].r.plannedDate,to=L[L.length-1].r.plannedDate; html+='<div class="kl"><div class="kl-h">'+(nm?nm+' <small>':'')+_kidMD(from)+(from!==to?'~'+_kidMD(to):'')+(nm?'</small>':'')+'<small style="margin-left:auto">'+(l||'모두 끝')+'</small></div>'+rowsOf(L,true)+'</div>'; });
@@ -16380,7 +16381,7 @@ function _kidListCheck(enc,id,key,on){ var s=decodeURIComponent(enc), ri=(data[s
 // ═══ [학생용] 12/22 「1강만 미루기」: 고른 강의부터 순서대로 한 자리씩 뒤로 — 날마다의 강의 수는 그대로 ═══
 function _kidShiftSeats(s, startRow, n){
   var cap=_kidCap(s, startRow.plannedDate), idx=new Map(); (data[s]||[]).forEach(function(r,i){ idx.set(r,i); });
-  var L=(data[s]||[]).filter(function(r){ return r&&!r.review0&&r.plannedDate&&(!cap||r.plannedDate<cap)&&!/^(결과 확인|필기 시험|필기 원서 접수)/.test(String(r.topic||'').trim()); })
+  var L=(data[s]||[]).filter(function(r){ return r&&!r.review0&&r.plannedDate&&(!cap||r.plannedDate<cap)&&!_kidPinned(s,r); })
     .sort(function(a,b){ return a.plannedDate<b.plannedDate?-1:a.plannedDate>b.plannedDate?1:idx.get(a)-idx.get(b); });
   L=L.slice(L.indexOf(startRow)); if(!L.length||n<1) return null;
   var D=L.map(function(r){ return r.plannedDate; }), first=D[0], lastOld=D[D.length-1], cnt={}, sq=false; D.forEach(function(d){ cnt[d]=(cnt[d]||0)+1; });
@@ -16393,8 +16394,140 @@ function kidPushOne(enc,id){ var s=decodeURIComponent(enc), r=(data[s]||[]).find
   autoSave(); render(); _kidUndoBar(_kidMD(d)+'에서 1강을 뒤로 넘기고 나머지도 한 자리씩 옮겼어요'+(o.squeeze?' · ⚠ 시험 전 마지막 날 '+_kidMD(o.to)+'이 1강 늘었어요':o.to!==o.from?' · 끝나는 날 '+_kidMD(o.from)+' → '+_kidMD(o.to):'')); }
 /* 오늘 일부만 끝내고 「하루 밀기·미루기」를 눌러도 하루 분량이 줄지 않게: 남은 강의 수만큼만 자리를 옮김 */
 (function(){ var o=_kidShiftFwd; _kidShiftFwd=function(s,ds,sel){
-  if(!(sel&&sel.length)&&ds>=todayStr()&&!_kidHasDayRules(s)){ var day=(data[s]||[]).filter(function(r){ return r&&r.plannedDate===ds; }), left=day.filter(function(r){ return !r.review0; }); if(left.length&&left.length<day.length){ var x=_kidShiftSeats(s,left[0],left.length); if(x) return x; } }
+  if(!(sel&&sel.length)&&ds>=todayStr()&&!_kidHasDayRules(s)){ var day=(data[s]||[]).filter(function(r){ return r&&r.plannedDate===ds&&!_kidPinned(s,r); }), left=day.filter(function(r){ return !r.review0; }); if(left.length&&left.length<day.length){ var x=_kidShiftSeats(s,left[0],left.length); if(x) return x; } }
   return o.apply(this,arguments); }; })();
+
+// ═══ [학생용] 12/22 시험 과목 / 선행 과목 구분 · 날짜 고정 줄 · 설정 줄이기 ═══
+/* 시험 과목: 시험일을 넘기지 않음 · 선행 과목: 끝나는 날이 자연스럽게 늦어짐 (목표일은 알려 주기만) */
+function _kidIsExam(s){ var k=(settings.kidType||{})[s]; if(k) return k==='exam'; return /^(전기기능사|컴활)/.test(s)&&!!((settings.subjectExamDates||{})[s]); }
+function _kidExamDate(s){ return _kidIsExam(s)?((settings.subjectExamDates||{})[s]||''):''; }
+function _kidTarget(s){ return (settings.subjectExamDates||{})[s]||settings.examDate||''; }
+function _kidTent(s){ var v=(settings.kidExamSt||{})[s]; return v?v==='tent':/^전기기능사/.test(s); }
+function _kidExamWord(s){ return s==='컴활2급 실기'?'결과 발표':'시험'; }
+_kidCap=function(s,from){ var e=_kidExamDate(s); return e&&e>=from?e:''; };
+/* 고정 줄: 시험·결과·접수 + 시험에 맞춘 마지막 공부 (직접 고정/해제 가능) */
+function _kidIsMile(r){ return /^(결과 확인|필기 시험|실기 시험|필기 원서 접수|실기 원서 접수|원서 접수)/.test(String((r&&r.topic)||'').trim()); }
+function _kidPinned(s,r){ if(!r) return false; if(r.pin===true) return true; if(r.pin===false) return false; if(!_kidIsExam(s)) return false; return _kidIsMile(r)||/\(시험 전 일요일|\(시간 재기\)/.test(String(r.topic||'')); }
+/* 시험일에 맞는 자리: 시험·결과 = 그날, 시험 전 일요일, 시험 전날 */
+function _kidAlignDate(s,r){ var e=_kidExamDate(s); if(!e||!r||r.pin===true||r.pin===false) return ''; var t=String(r.topic||'').trim(); if(/^(결과 확인|필기 시험|실기 시험)/.test(t)) return e; if(/\(시험 전 일요일/.test(t)){ var w=parseLD(e).getDay(); return addDays(e,-(w||7)); } if(/\(시간 재기\)/.test(t)) return addDays(e,-1); return ''; }
+function _kidAlign(){ var t=todayStr(), ch=false; SUBJECTS.forEach(function(s){ if(!_kidIsExam(s)) return; var hit=false; (data[s]||[]).forEach(function(r){ if(!r||r.review0) return; var d=_kidAlignDate(s,r); if(d&&d>=t&&r.plannedDate!==d){ r.plannedDate=d; hit=true; } }); if(hit){ ch=true; try{ _kidSortRows(s); }catch(e){} } }); return ch; }
+(function(){ var o=_kidGenericReview; _kidGenericReview=function(){ var c=o.apply(this,arguments); try{ if((window._fbReady||window.__kidTestNoFb)&&!(window._kidOutdated&&window._kidOutdated())&&_kidAlign()) c=true; }catch(e){} return c; }; })();
+/* 밀기·당기기에서 고정 줄 빼기 */
+_kidUndoDates=function(s,from,to){ var o=[]; (data[s]||[]).forEach(function(r){ var d=r&&r.plannedDate; if(d&&!r.review0&&!_kidPinned(s,r)&&d>=from&&(!to||d<to)&&o.indexOf(d)<0) o.push(d); }); return o.sort(); };
+_kidApplyMap=function(s,m,keep){ var n=0; (data[s]||[]).forEach(function(r){ if(r&&!r.review0&&!_kidPinned(s,r)&&m[r.plannedDate]&&!(keep&&keep.indexOf(r)>=0)&&m[r.plannedDate]!==r.plannedDate){ r.plannedDate=m[r.plannedDate]; n++; } }); try{ _kidSortRows(s); _kidTidyReviews(s); }catch(e){} return n; };
+_kidFirstLate=function(s){ var t=todayStr(), f=''; (data[s]||[]).forEach(function(r){ if(r&&!r.review0&&!_kidPinned(s,r)&&r.plannedDate&&r.plannedDate<t&&(!f||r.plannedDate<f)) f=r.plannedDate; }); return f; };
+(function(){ var o=moveCalEventTo; moveCalEventTo=function(enc,ri,k,nd){ var s=decodeURIComponent(enc), r=(data[s]||[])[ri]; if(k==='plannedDate'&&_kidPinned(s,r)){ showToast('📌 날짜가 고정된 줄이에요 — 과목 화면 「⋯」에서 고정을 풀 수 있어요'); return; } return o.apply(this,arguments); }; })();
+function kidPin(enc,id,on){ var s=decodeURIComponent(enc), r=(data[s]||[]).find(function(x){ return x&&String(x.id)===String(id); }); if(!r) return; r.pin=on; autoSave(); render(); showToast(on?'📌 날짜를 고정했어요':'고정을 풀었어요 — 밀면 함께 움직여요'); }
+/* 여행·쉬는 기간: 모든 과목이 이 날을 건너뜀 */
+(function(){ var o=_kidIsStudyDay; _kidIsStudyDay=function(s,ds){ if((settings.kidTrips||[]).some(function(x){ return x&&ds>=x.s&&ds<=x.e; })) return false; return o.apply(this,arguments); }; })();
+function kidTrip(a,b){ if(!a||!b||b<a){ showToast('시작일과 끝나는 날을 확인해 주세요'); return; } var t=todayStr(); if(a<t){ showToast('오늘 이후 날짜로 정해 주세요'); return; }
+  var subs=SUBJECTS.filter(function(s){ return !isPaused(s)&&_kidUndoDates(s,a,addDays(b,1)).length; });
+  if(!confirm('🏖 '+_kidMD(a)+'~'+_kidMD(b)+' 쉬기\n\n'+(subs.length?'· '+subs.join(', ')+'의 일정을 그 뒤로 순서대로 옮겨요\n':'· 옮길 일정은 없어요\n')+'· 시험·접수 같은 고정 줄은 그대로예요\n· 1분 안에 되돌릴 수 있어요')) return;
+  _kidSaveUndoMulti(subs,'쉬는 기간'); settings.kidTrips=(settings.kidTrips||[]).concat([{s:a,e:b}]); window._kidUndo.trip=true; var sq=[];
+  subs.forEach(function(s){ var cap=_kidCap(s,a), r; if(_kidHasDayRules(s)) r=_kidReflow(s,a,_kidNextStudy(s,b),cap); else { var src=_kidUndoDates(s,a,cap), sl=src.filter(function(d){ return d>b; }); sl=_kidExtSlots(s,sl,src.length,sl.length?sl[sl.length-1]:b,cap); if(sl.length) _kidApplyMap(s,_kidMapSlots(src,sl)); r={squeeze:sl.length<src.length}; } if(r&&r.squeeze) sq.push(s); });
+  autoSave(); render(); _kidUndoBar(_kidMD(a)+'~'+_kidMD(b)+'은 쉬고 뒤로 옮겼어요'+(sq.length?' · ⚠ '+sq.join(', ')+'은 시험 전에 몰려요':'')); }
+function kidTripDel(i){ var L=(settings.kidTrips||[]).slice(); L.splice(i,1); settings.kidTrips=L; autoSave(); showToast('쉬는 기간을 지웠어요 (옮긴 일정은 그대로예요)'); closeScheduleFixer(); }
+(function(){ var o=kidUndo; kidUndo=function(){ var u=window._kidUndo; if(u&&u.trip) settings.kidTrips=(settings.kidTrips||[]).slice(0,-1); return o.apply(this,arguments); }; })();
+
+/* ── 다시 짜기: 고정 줄은 두고, 시험일 안에서, 결과를 먼저 보여 줌 ── */
+function _kidPlanDates(s){ var P=settings.schedulePatterns||{}, pat=P[s]||P[getBaseSubject(s)]; if(!pat||!pat.days||!pat.days.length) return null; var t=todayStr(), st=pat.startDate||t, idx=new Map(); (data[s]||[]).forEach(function(r,i){ idx.set(r,i); });
+  var L=(data[s]||[]).filter(function(r){ return r&&!r.review0&&!_kidPinned(s,r); }).sort(function(a,b){ var x=a.plannedDate||'9999',y=b.plannedDate||'9999'; return x<y?-1:x>y?1:idx.get(a)-idx.get(b); }); if(!L.length) return null;
+  var cap=_kidCap(s,t), d=st>t?st:t, n=0, last='', over=0, D=[], g=0; if(!_kidIsStudyDay(s,d)) d=_kidNextStudy(s,d);
+  L.forEach(function(){ while(n>=_patCap(pat,parseLD(d))&&g++<4000){ d=_kidNextStudy(s,d); n=0; } if(cap&&d>=cap){ over++; D.push(last||t); } else { D.push(d); last=d; n++; } });
+  return {rows:L,dates:D,over:over,cap:cap,pat:pat}; }
+function _kidDayCounts(s,max){ var t=todayStr(), c={}, P=(settings.schedulePatterns||{})[s], rd=P?[].concat.apply([],_patRules(P).map(function(r){ return r.days; })):[]; (data[s]||[]).forEach(function(r){ if(r&&!_kidPinned(s,r)&&!r.review0&&r.plannedDate&&r.plannedDate>=t&&rd.indexOf(parseLD(r.plannedDate).getDay())<0) c[r.plannedDate]=(c[r.plannedDate]||0)+1; }); return Object.keys(c).sort().slice(0,max||999).map(function(k){ return c[k]; }); }
+(function(){ var o=_kidPlanSim; _kidPlanSim=function(s){ var p=_kidPlanDates(s); if(!p) return null; var b=null; try{ b=o(s); }catch(e){} var cur=p.rows.map(function(r){ return r.plannedDate||''; }), mx=function(a){ return a.reduce(function(x,y){ return x>y?x:y; },''); }, cn=_kidDayCounts(s), lo=Math.min.apply(null,cn), hi=Math.max.apply(null,cn);
+  return {n:p.rows.length, moved:p.dates.filter(function(d,i){ return d!==cur[i]; }).length, first:p.dates[0], end:mx(p.dates), curEnd:mx(cur), ex:_kidIsExam(s)?'':_kidTarget(s), over:p.over, gaps:(b&&b.gaps)||[], uneven:cn.length>3&&hi>lo?lo+'~'+hi:''}; }; })();
+applyRemainingForSubject=function(s){ var p=_kidPlanDates(s); if(!p){ showToast('요일을 먼저 골라 주세요'); return; } _kidSaveUndo(s,'다시 짜기'); if(window._patDirty.has(s)&&window.__kidPatOrig&&window.__kidPatOrig[s]!==undefined) window._kidUndo.pat=window.__kidPatOrig[s];
+  p.rows.forEach(function(r,i){ r.plannedDate=p.dates[i]; }); try{ _kidSortRows(s); }catch(e){} _clearPatDirty(s); autoSave(); render(); var e=p.dates.reduce(function(a,b){ return a>b?a:b; }); _kidUndoBar('['+s+'] 남은 '+p.rows.length+'강을 다시 짰어요 (끝나는 날 '+_kidMD(e)+')'+(p.over?' · ⚠ '+p.over+'강이 마지막 날에 몰렸어요':'')); };
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-spat-apply-remaining]'); if(!b) return; e.preventDefault(); e.stopPropagation(); _markPatDirty(decodeURIComponent(b.getAttribute('data-spat-apply-remaining'))); renderSchedulePatternGrid(); },true);
+/* 하루 강 수 칸은 실제 일정(앞으로 10일에 가장 많은 값)과 맞춰 둠 */
+(function(){ var o=renderSchedulePatternGrid; renderSchedulePatternGrid=function(){ try{ SUBJECTS.forEach(function(s){ var P=(settings.schedulePatterns||{})[s]; if(!P||window._patDirty.has(s)) return; var c=_kidDayCounts(s,10); if(c.length<3) return; var f={},b=0,m=1; c.forEach(function(x){ f[x]=(f[x]||0)+1; if(f[x]>b){ b=f[x]; m=x; } }); if((parseInt(P.perDay)||1)!==m) P.perDay=m; }); }catch(e){} return o.apply(this,arguments); }; })();
+
+/* ── 과목 설정: 종류 · 시험일(확정/임시) · 목표일 ── */
+function _kidSetType(enc,v){ var s=decodeURIComponent(enc); settings.kidType=Object.assign({},settings.kidType||{}); settings.kidType[s]=v; _kidAlign(); autoSave(); render(); showToast(v==='exam'?'🎯 시험 과목 — 시험일을 넘기지 않아요':'📗 선행 과목 — 밀면 끝나는 날이 늦어져요'); }
+function _kidSetExamSt(enc,v){ var s=decodeURIComponent(enc); settings.kidExamSt=Object.assign({},settings.kidExamSt||{}); settings.kidExamSt[s]=v; autoSave(); render(); }
+function _kidSetExam(enc,v){ var s=decodeURIComponent(enc), t=todayStr(); if(v&&v<t){ showToast('오늘 이후 날짜로 정해 주세요'); render(); return; } settings.subjectExamDates=Object.assign({},settings.subjectExamDates||{}); if(_kidIsExam(s)) { settings.kidType=Object.assign({},settings.kidType||{}); settings.kidType[s]='exam'; }
+  if(v) settings.subjectExamDates[s]=v; else delete settings.subjectExamDates[s]; _kidAlign(); var late=_kidIsExam(s)&&v?(data[s]||[]).filter(function(r){ return r&&!r.review0&&!_kidPinned(s,r)&&r.plannedDate>=v; }).length:0; if(late) _markPatDirty(s); autoSave(); render();
+  showToast(!v?'날짜를 지웠어요':late?'⚠ '+late+'강이 시험일 뒤에 있어요 — 위의 미리보기를 확인해 주세요':(_kidIsExam(s)?'시험일':'목표일')+' '+_kidMD(v)+(_kidIsExam(s)?' · 시험 직전 공부도 함께 옮겼어요':'')); }
+(function(){
+  var css=document.createElement('style'); css.id='kid-ui7'; css.textContent=[
+    '.stab[data-stab="schedule"],#subject-list-ui button[onclick^="removeSubjectBase"],#stab-subjects .settings-section > div:has(> button[onclick*="show-badges"]),#feature-toggles label:has(input[onchange*="mission"]),#feature-toggles label:has(input[onchange^="setGroupTextbookTabs"]),#stab-subjects .settings-section:has(> #group-details),#kid-cfg .subj-phase-bar button[onclick^="openPhaseEditor"]{display:none!important}',
+    '#subject-list-ui > div::after{content:"›";color:var(--text3);font-size:18px;margin-left:4px}#kid-cfg.started [data-spat-date]{display:none!important}#kid-cfg.started .kid-cfg-plan > div[style*="186px 118px"]{grid-template-columns:auto auto auto auto auto!important}',
+    '.kx-sel,.kx-date{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text)}.kx-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.kx-row button{font:inherit;font-size:14px;min-height:36px;padding:4px 14px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer}.kx-row button.del{color:var(--red)}',
+    '.kid-help{font-size:14px;line-height:1.8;color:var(--text);margin:0;padding-left:20px}'
+  ].join('\n'); document.head.appendChild(css);
+  var oS=renderSubject; renderSubject=function(){ var r=oS.apply(this,arguments); try{ extra(); }catch(e){ console.warn('과목 설정 정리 실패',e); } return r; };
+  function extra(){ var box=document.getElementById('kid-cfg'), s=activeTab; if(!box||!data[s]) return; var enc=encodeURIComponent(s).replace(/'/g,'%27'), ex=_kidIsExam(s), t=todayStr();
+    box.classList.toggle('started',(data[s]||[]).some(function(r){ return r&&(r.review0||(r.plannedDate&&r.plannedDate<=t)); }));
+    [].slice.call(box.children).forEach(function(d){ var h=d.querySelector('b'); if(!h) return; if(h.textContent==='시험일') d.remove(); else if(h.textContent==='쉬는 요일'&&!(_kidRest(s).days||[]).length) d.remove(); });
+    var mk=function(t2,h){ var d=document.createElement('div'); d.className='r'; d.innerHTML='<b>'+t2+'</b><div class="kx-row" style="min-width:0">'+h+'</div>'; return d; };
+    var own=(settings.subjectExamDates||{})[s]||'';
+    var a=mk('종류','<select class="kx-sel" aria-label="과목 종류" onchange="_kidSetType(\''+enc+'\',this.value)"><option value="free"'+(ex?'':' selected')+'>📗 선행 과목</option><option value="exam"'+(ex?' selected':'')+'>🎯 시험 과목</option></select><span class="ds">'+(ex?'시험일을 넘기지 않아요':'밀면 끝나는 날이 늦어져요')+'</span>');
+    var b=mk(ex?_kidExamWord(s)+'일':'목표일','<input type="date" class="kx-date" aria-label="날짜" value="'+own+'" onchange="_kidSetExam(\''+enc+'\',this.value)">'+(ex?(own?'<select class="kx-sel" aria-label="확정 여부" onchange="_kidSetExamSt(\''+enc+'\',this.value)"><option value="fixed"'+(_kidTent(s)?'':' selected')+'>확정</option><option value="tent"'+(_kidTent(s)?' selected':'')+'>임시</option></select>':'')+'<span class="ds">'+(own?'바꾸면 시험 직전 공부도 함께 옮겨요':'아직 정하지 않았어요 (미정)')+'</span>':'<span class="ds">비우면 입학일 '+(settings.examDate?_kidMD(settings.examDate):'')+' · 넘으면 알려만 줘요</span>'));
+    var plan=box.firstElementChild; box.insertBefore(a,plan); box.insertBefore(b,plan);
+    box.appendChild(mk('과목 관리','<button type="button" onclick="_kidOpenPaste()">📋 강의 목록 붙여넣기</button><button type="button" class="del" onclick="removeSubjectBase(getBaseSubject(activeTab))">과목 삭제</button>')); }
+  window._kidOpenPaste=function(){ activeStab='subjects'; switchTab('settings'); switchStab('subjects'); var d=document.getElementById('tb-details'); if(d){ d.setAttribute('open',''); d.scrollIntoView({block:'start'}); } };
+
+  /* ── 설정: 「과목」 「앱」 두 개만 ── */
+  var oW=switchStab; switchStab=function(n){ return oW(n==='schedule'||n==='review'?'subjects':n); };
+  function tidy(){
+    var m=document.querySelector('.stab[data-stab="misc"]'); if(m) m.textContent='⚙ 앱';
+    var f=document.getElementById('new-subject-input'), P=document.getElementById('stab-subjects'); if(f&&!document.getElementById('kid-add')){ var form=f; while(form.parentElement&&!form.parentElement.classList.contains('settings-section')) form=form.parentElement; var d=document.createElement('details'); d.id='kid-add'; d.className='kid-adv'; d.innerHTML='<summary>＋ 과목 추가</summary>'; form.parentElement.insertBefore(d,form); d.appendChild(form); var h=form.closest('.settings-section').querySelector('h2'); if(h) h.textContent='📚 과목'; [].slice.call(form.closest('.settings-section').querySelectorAll(':scope > p')).forEach(function(p){ if(/과목 삭제 시/.test(p.textContent)) p.remove(); }); }
+    var tb=document.querySelector('#tb-details > summary > span'); if(tb) tb.textContent='📋 강의 목록 붙여넣기 · 교재';
+    var ad=document.getElementById('kid-adv-subj'); if(ad){ ad.querySelector('summary').textContent='📖 독서 관리'; ad.style.display=_featHidden('reading')?'none':''; }
+    var mi=document.getElementById('stab-misc'); if(mi&&!document.getElementById('kid-enter')){ var e=document.createElement('div'); e.id='kid-enter'; e.className='settings-section'; e.innerHTML='<h2>🎒 입학일</h2><p style="font-size:12px;color:var(--text2)">선행 과목의 목표일이에요. 넘으면 알려만 주고, 일정을 막지는 않아요.</p><input type="date" class="kx-date" aria-label="입학일" onchange="if(this.value) setExamDate(this.value)">'; mi.insertBefore(e, document.getElementById('kid-guide-link')||document.getElementById('kid-adv-misc')); }
+    var ei=document.querySelector('#kid-enter input'); if(ei) ei.value=settings.examDate||'';
+    var g=document.getElementById('kid-guide-link'); if(g&&!g.__n){ g.__n=1; g.innerHTML='<h2>📘 사용법</h2><ol class="kid-help"><li><b>오늘</b> — 할 일을 하고 체크해요.</li><li><b>못 했으면</b> — 과목 옆 「⋯」에서 미뤄요. 1강만 미룰 수도 있어요.</li><li><b>밀렸으면</b> — 과목 화면에서 한 것은 체크하고 「오늘부터 다시 배치」를 눌러요.</li><li><b>쉬거나 여행 가면</b> — 달력 「⋯ → 쉬기 · 여행 기간」에서 날짜를 정해요.</li><li><b>요일·강 수·시험일을 바꾸려면</b> — 과목 화면에서 「⚙ 과목 설정」을 열어요.</li><li><b>일정이 꼬였으면</b> — 위의 자동 백업에서 그날 상태로 되돌려요.</li></ol>'; }
+  }
+  var oR=renderSettings; renderSettings=function(){ var r=oR.apply(this,arguments); try{ tidy(); }catch(e){ console.warn('설정 줄이기 실패',e); } return r; };
+  /* 일정 정리 창: 밀린 것 · 오늘 쉬기 · 당겨서 하기 · 여행 기간만 */
+  var oF=openScheduleFixer; openScheduleFixer=function(){ var r=oF.apply(this,arguments); try{ var m=document.getElementById('sched-fixer'); [].slice.call(m.querySelectorAll('.sf-row')).forEach(function(x){ var tt=(x.querySelector('.sf-title')||{}).textContent||''; if(/몰린 날|처음부터 다시|흩어진/.test(tt)) x.remove();
+      if(/휴일/.test(tt)){ var t=todayStr(); x.querySelector('.sf-title').textContent='쉬는 기간 · 여행'; x.querySelector('.sf-desc').textContent='이 기간에는 모든 과목을 쉬고, 일정을 그 뒤로 순서대로 옮겨요.'; x.querySelector('.sf-btns').innerHTML='<input type="date" class="kx-date" id="kt-a" aria-label="시작" min="'+t+'" value="'+t+'"> ~ <input type="date" class="kx-date" id="kt-b" aria-label="끝" min="'+t+'" value="'+t+'"> <button class="sf-btn main" onclick="var a=document.getElementById(\'kt-a\').value,b=document.getElementById(\'kt-b\').value;closeScheduleFixer();kidTrip(a,b)">쉬기</button>'+(settings.kidTrips||[]).map(function(k,i){ return k&&k.e>=t?'<div style="width:100%;font-size:12px;color:var(--text2)">'+_kidMD(k.s)+'~'+_kidMD(k.e)+' 쉬는 중 <button class="sf-btn" onclick="kidTripDel('+i+')">지우기</button></div>':''; }).join(''); } });
+      [].slice.call(m.querySelectorAll('button')).forEach(function(b){ if(/요일 설정대로/.test(b.textContent)) b.remove(); }); }catch(e){} return r; };
+  _kidCalMenu=function(b){ _kidMenu(b,[['🏖 쉬기 · 여행 기간',function(){ openScheduleFixer(); }],['📆 다른 캘린더로 내보내기 (.ics)',function(){ exportICS(); }]]); };
+  _kidPlanBroken=function(){ return null; };
+})();
+
+// ═══ [학생용] 12/22 아이/편집 모드 없앰: 늘 같은 화면 · 결과가 큰 것은 확인 · 되돌리기 어려운 것은 「관리」 안에 ═══
+_kidEditOn=function(){ return true; };
+kidSetEdit=function(){};
+_kidApplyMode=function(){ document.body.classList.remove('kid-locked'); var c=document.getElementById('kid-mode-chip'); if(c) c.remove(); var l=document.getElementById('kid-lock-card'); if(l) l.remove(); };
+/* 되돌릴 수 있게: 하루 앞뒤로 · 줄 삭제 · 줄 나누기 */
+(function(){ var o=moveCalEventTo; moveCalEventTo=function(enc,ri,k,nd){ var s=decodeURIComponent(enc), r=(data[s]||[])[ri]; if(!r||_kidPinned(s,r)&&k==='plannedDate') return o.apply(this,arguments); var b=r[k]; _kidSaveUndo(s,'하루 옮기기'); var x=o.apply(this,arguments); if(r[k]!==b) _kidUndoBar(_kidEsc(_lecNoDisp(r))+'을(를) '+_kidMD(r[k])+'로 옮겼어요'); else window._kidUndo=null; return x; };
+  [['deleteRow','줄을 지웠어요'],['splitRow','줄을 나눴어요']].forEach(function(p){ var f=window[p[0]]; if(typeof f!=='function') return; window[p[0]]=function(){ var s=activeTab, b=(data[s]||[]).length; _kidSaveUndo(s,p[0]); var x=f.apply(this,arguments); if((data[s]||[]).length!==b) _kidUndoBar(p[1]); else window._kidUndo=null; return x; }; }); })();
+/* 과목 삭제: 이름을 직접 입력 + 삭제 직전 상태 백업 */
+(function(){ var o=removeSubjectBase; removeSubjectBase=function(base){ var v=prompt('⚠ 「'+base+'」 과목을 지워요.\n\n강의 목록과 체크 기록이 모두 없어져요.\n정말 지우려면 과목 이름을 똑같이 입력하세요.',''); if(v===null) return; if(v.trim()!==base){ showToast('이름이 달라서 지우지 않았어요'); return; }
+  try{ localStorage.setItem('kid_bk_before-delete',JSON.stringify({data:data,settings:settings,_ts:Date.now()})); }catch(e){ showToast('백업을 만들지 못해서 지우지 않았어요'); return; }
+  var c=window.confirm; window.confirm=function(){ return true; }; try{ o(base); }finally{ window.confirm=c; } showToast('「'+base+'」을 지웠어요 · 설정 → 앱 → 자동 백업에서 되돌릴 수 있어요'); }; })();
+(function(){ var o=_kidSetType; _kidSetType=function(enc,v){ var s=decodeURIComponent(enc); if(!confirm('['+s+']을 '+(v==='exam'?'🎯 시험 과목':'📗 선행 과목')+'으로 바꿀까요?\n\n'+(v==='exam'?'· 밀어도 시험일을 넘기지 않아요\n· 시험일을 함께 정해 주세요':'· 밀면 끝나는 날이 늦어져요\n· 시험일은 달력에서 빠져요'))){ render(); return; } o(enc,v); }; })();
+/* 날짜는 고른 뒤 [저장]을 눌러야 바뀜 */
+function _kidDateEdit(inp){ var b=inp.nextElementSibling; if(b&&b.classList.contains('kx-save')) b.remove(); if(inp.value===inp.defaultValue) return; b=document.createElement('button'); b.type='button'; b.className='kx-save'; b.textContent=inp.value?_kidMD(inp.value)+'로 저장':'날짜 지우기'; b.onclick=function(){ _kidSetExam(inp.dataset.kx,inp.value); }; inp.insertAdjacentElement('afterend',b); }
+(function(){
+  var css=document.createElement('style'); css.id='kid-ui8'; css.textContent='.kx-row button.kx-save{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}#kid-cfg .kid-mg{padding:12px 0;border-top:1px solid var(--border)}#kid-cfg .kid-mg > summary{cursor:pointer;font-size:14px;color:var(--text2);min-height:28px}#kid-cfg .kid-mg .kx-row{padding-top:10px}body.kid-list .kid-tbl-btn{display:none!important}@media (max-width:640px){.kid-cd-i .mv{display:none}}'; document.head.appendChild(css);
+  var oS=renderSubject; renderSubject=function(){ var r=oS.apply(this,arguments); try{ var box=document.getElementById('kid-cfg'), s=activeTab; if(box){ var enc=encodeURIComponent(s).replace(/'/g,'%27');
+      [].slice.call(box.querySelectorAll('.kx-date')).forEach(function(i){ i.removeAttribute('onchange'); i.dataset.kx=enc; i.oninput=i.onchange=function(){ _kidDateEdit(i); }; });
+      [].slice.call(box.children).forEach(function(d){ var h=d.querySelector('b'); if(!h||h.textContent!=='과목 관리') return; var w=document.createElement('details'); w.className='kid-mg'; w.innerHTML='<summary>관리 — 표로 편집 · 강의 목록 · 삭제</summary>'; var k=d.querySelector('.kx-row'), t=document.createElement('button'); t.type='button'; t.textContent='✏ 표로 편집'; t.onclick=function(){ window.__kidTblEdit[s]=true; renderSubject(); showToast('표에서 제목·날짜를 고치세요 — 끝나면 위의 「☰ 목록으로」'); }; k.insertBefore(t,k.firstChild); w.appendChild(k); d.replaceWith(w); }); } }catch(e){} return r; };
+  try{ _kidApplyMode(); render(); }catch(e){}
+})();
+
+// ═══ [학생용] 12/22 순공 기록 잠금: 리셋·기록 정리·데이터 초기화도 비밀번호 · 창을 닫거나 5분 지나면 다시 잠금 ═══
+function _kidPwAsk(title, fn){
+  var old=document.getElementById('kid-pw'); if(old) old.remove();
+  var d=document.createElement('div'); d.id='kid-pw'; d.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML='<form role="dialog" aria-label="비밀번호 확인" autocomplete="off" style="background:var(--surface);color:var(--text);border-radius:14px;padding:20px;width:100%;max-width:300px;box-sizing:border-box"><b style="font-size:16px">🔒 '+_kidEsc(title)+'</b><label for="kid-pw-i" style="display:block;font-size:14px;color:var(--text2);margin:8px 0">기록 수정 비밀번호를 넣어 주세요</label><input id="kid-pw-i" type="password" inputmode="numeric" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:42px;font-size:18px;text-align:center;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text)"><div id="kid-pw-e" role="alert" style="min-height:20px;font-size:12px;color:var(--red);margin-top:4px"></div><div class="kx-row" style="justify-content:flex-end"><button type="button">취소</button><button type="submit" class="kx-save">확인</button></div></form>';
+  var f=d.firstChild, i=d.querySelector('input'), e=d.querySelector('#kid-pw-e'); f.querySelector('button[type=button]').onclick=function(){ d.remove(); }; d.onclick=function(x){ if(x.target===d) d.remove(); }; d.onkeydown=function(x){ if(x.key==='Escape') d.remove(); }; i.oninput=function(){ e.textContent=''; };
+  f.onsubmit=function(x){ x.preventDefault(); if(window._kidPwOk&&window._kidPwOk(i.value)){ d.remove(); fn(); } else { e.textContent=i.value?'비밀번호가 틀렸어요':'비밀번호를 넣어 주세요'; i.value=''; i.focus(); } };
+  document.body.appendChild(d); i.focus();
+}
+(function(){
+  [['ntwResetToday','오늘 순공 기록 지우기'],['cleanAbnormalSessions','순공 기록 정리'],['clearSubject','과목 초기화'],['clearAll','전 과목 초기화']].forEach(function(p){ var o=window[p[0]]; if(typeof o!=='function') return; window[p[0]]=function(){ var a=arguments, t=this; _kidPwAsk(p[1],function(){ o.apply(t,a); }); }; });
+  var lock=function(){ try{ sessionStorage.removeItem('nhd_sem_verified'); }catch(e){} }; lock(); /* 앱을 새로 열면 항상 잠금 */
+  var tm=null, m=document.getElementById('study-editor-modal'), arm=function(){ clearTimeout(tm); tm=setTimeout(function(){ if(m&&m.style.display!=='none') semClose(); lock(); },300000); };
+  var c=semClose; semClose=function(){ lock(); clearTimeout(tm); return c.apply(this,arguments); };
+  var k=semCheckPw; semCheckPw=function(){ var r=k.apply(this,arguments); arm(); return r; };
+  if(m) ['click','input','keydown'].forEach(function(ev){ m.addEventListener(ev,function(){ if(m.style.display!=='none') arm(); }); });
+})();
 </script>
 
 </body>
