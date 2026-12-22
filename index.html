@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.30 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.31 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -15796,7 +15796,7 @@ function _kidApplyMode(){
 })();
 
 // ═══ [학생용] 12/16 개선: 자동 백업 · 옛 버전 기기 막기 · 수학 오답 루틴 합치기 ═══
-var KID_APP_VER=21130; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
+var KID_APP_VER=21131; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
 (function(){
   var css=document.createElement('style'); css.textContent=[
     '#subject-list-ui:not(.show-badges) span[onclick^="toggleSubjectMode"],#subject-list-ui:not(.show-badges) span[onclick^="cycleReviewCount"],#subject-list-ui:not(.show-badges) span[onclick^="togglePauseBase"],#subject-list-ui:not(.show-badges) span[onclick^="openPhaseEditor"]{display:none!important}',
@@ -16354,7 +16354,7 @@ function _kidListCheck(enc,id,key,on){ var s=decodeURIComponent(enc), ri=(data[s
       if(!/-암기$/.test(s)) [1,2,3].forEach(function(n){ var dd=r['review'+n+'Date']; if(n<=rc&&dd) h+='<label class="kid-wb'+(r['review'+n+'Check']?' on':'')+'"><input type="checkbox"'+(r['review'+n+'Check']?' checked':'')+' onchange="_kidListCheck(\''+enc+'\',\''+r.id+'\',\'review'+n+'Check\',this.checked)"><span>'+n+'회독 '+_kidMD(dd)+'</span></label>'; });
       var w=_kidWbHTML(s,r); if(w) h+=w;
       h+='</span><span class="m">'+(raw?_kidHM(raw):est?'약 '+_kidHM(est):'')+'</span>';
-      var it=[]; if(!on&&r.plannedDate){ if(!same&&r.plannedDate>=t) it.push(['⏭ '+(td?'오늘':'이 날')+'부터 하루 밀기',function(){ kidPushDay(enc,r.plannedDate); }]); if(ed){ if(!same&&r.plannedDate>=t) it.push(['⤵ 다음 날과 합치기',function(){ kidMergeDay(enc,r.plannedDate); }]); it.push(['◀ 이 강의만 하루 앞으로',function(){ moveCalEvent(enc,x.i,'plannedDate',-1); render(); }]); it.push(['▶ 이 강의만 하루 뒤로',function(){ moveCalEvent(enc,x.i,'plannedDate',1); render(); }]); } }
+      var it=[]; if(!on&&r.plannedDate){ if(r.plannedDate>=t&&!mile(r)) it.push(['⏭ 1강만 미루기 (하루 분량 유지)',function(){ kidPushOne(enc,r.id); }]); if(!same&&r.plannedDate>=t) it.push(['⏭ '+(td?'오늘':'이 날')+'부터 하루 통째로 밀기',function(){ kidPushDay(enc,r.plannedDate); }]); if(ed){ if(!same&&r.plannedDate>=t) it.push(['⤵ 다음 날과 합치기',function(){ kidMergeDay(enc,r.plannedDate); }]); it.push(['◀ 이 강의만 하루 앞으로',function(){ moveCalEvent(enc,x.i,'plannedDate',-1); render(); }]); it.push(['▶ 이 강의만 하루 뒤로',function(){ moveCalEvent(enc,x.i,'plannedDate',1); render(); }]); } }
       if(it.length){ menus.push(it); h+='<button type="button" class="kid-more" data-m="'+(menus.length-1)+'" aria-label="메뉴">⋯</button>'; } else h+='<span></span>';
       return h+'</div>';
     }
@@ -16376,6 +16376,25 @@ function _kidListCheck(enc,id,key,on){ var s=decodeURIComponent(enc), ri=(data[s
   }
   var oS=renderSubject; renderSubject=function(){ var r=oS.apply(this,arguments); try{ list(); }catch(e){ document.body.classList.remove('kid-list'); console.warn('목록 표시 실패 — 표로 보여 줌',e); } return r; };
 })();
+
+// ═══ [학생용] 12/22 「1강만 미루기」: 고른 강의부터 순서대로 한 자리씩 뒤로 — 날마다의 강의 수는 그대로 ═══
+function _kidShiftSeats(s, startRow, n){
+  var cap=_kidCap(s, startRow.plannedDate), idx=new Map(); (data[s]||[]).forEach(function(r,i){ idx.set(r,i); });
+  var L=(data[s]||[]).filter(function(r){ return r&&!r.review0&&r.plannedDate&&(!cap||r.plannedDate<cap)&&!/^(결과 확인|필기 시험|필기 원서 접수)/.test(String(r.topic||'').trim()); })
+    .sort(function(a,b){ return a.plannedDate<b.plannedDate?-1:a.plannedDate>b.plannedDate?1:idx.get(a)-idx.get(b); });
+  L=L.slice(L.indexOf(startRow)); if(!L.length||n<1) return null;
+  var D=L.map(function(r){ return r.plannedDate; }), first=D[0], lastOld=D[D.length-1], cnt={}, sq=false; D.forEach(function(d){ cnt[d]=(cnt[d]||0)+1; });
+  var fr={}, per=1, best=0; Object.keys(cnt).forEach(function(d){ var c=cnt[d]; fr[c]=(fr[c]||0)+1; if(fr[c]>best){ best=fr[c]; per=c; } });
+  var cur=lastOld, used=per; for(var i=0;i<n;i++){ if(used>=per){ var q=_kidNextStudy(s,cur); if(cap&&q>=cap) sq=true; else { cur=q; used=0; } } D.push(cur); used++; }
+  L.forEach(function(r,k){ r.plannedDate=D[k+n]; }); try{ _kidSortRows(s); }catch(e){}
+  return {first:L[0].plannedDate, from:lastOld, to:D[D.length-1], days:Object.keys(cnt).length, squeeze:sq, cap:cap, day:first};
+}
+function kidPushOne(enc,id){ var s=decodeURIComponent(enc), r=(data[s]||[]).find(function(x){ return x&&String(x.id)===String(id); }); if(!r) return; var d=r.plannedDate; _kidSaveUndo(s,'1강 미루기'); var o=_kidShiftSeats(s,r,1); if(!o){ window._kidUndo=null; return; }
+  autoSave(); render(); _kidUndoBar(_kidMD(d)+'에서 1강을 뒤로 넘기고 나머지도 한 자리씩 옮겼어요'+(o.squeeze?' · ⚠ 시험 전 마지막 날 '+_kidMD(o.to)+'이 1강 늘었어요':o.to!==o.from?' · 끝나는 날 '+_kidMD(o.from)+' → '+_kidMD(o.to):'')); }
+/* 오늘 일부만 끝내고 「하루 밀기·미루기」를 눌러도 하루 분량이 줄지 않게: 남은 강의 수만큼만 자리를 옮김 */
+(function(){ var o=_kidShiftFwd; _kidShiftFwd=function(s,ds,sel){
+  if(!(sel&&sel.length)&&ds>=todayStr()&&!_kidHasDayRules(s)){ var day=(data[s]||[]).filter(function(r){ return r&&r.plannedDate===ds; }), left=day.filter(function(r){ return !r.review0; }); if(left.length&&left.length<day.length){ var x=_kidShiftSeats(s,left[0],left.length); if(x) return x; } }
+  return o.apply(this,arguments); }; })();
 </script>
 
 </body>
