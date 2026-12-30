@@ -1399,7 +1399,7 @@ td input[type="date"].is-empty:focus::-webkit-calendar-picker-indicator { opacit
   <!-- HEADER -->
   <div class="header">
     <div>
-      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.38 · 일정 <span id="kidSeedV"></span></span></h1>
+      <h1 id="main-title">예비고1 스케줄 <span style="font-size:11px;font-weight:600;background:var(--green-l);color:var(--green);border:1px solid var(--green);border-radius:6px;padding:2px 8px;vertical-align:middle;letter-spacing:0.02em">학생용 · v2.11.39 · 일정 <span id="kidSeedV"></span></span></h1>
       
     </div>
     <div class="header-right">
@@ -8911,7 +8911,7 @@ function getCalEventsOn(dk) {
   if (settings.examDate === dk) out.push({ id: '_exam_global', title: dk === '2027-03-02' ? '🎒 고등학교 입학' : '🎯 시험일', kind: 'exam' });
   Object.keys(settings.subjectExamDates || {}).forEach(sub => {
     if (settings.subjectExamDates[sub] === dk && (typeof _kidIsExam !== 'function' || _kidIsExam(sub)))
-      out.push({ id: '_exam_' + sub, title: '🎯 ' + sub + (sub === '컴활2급 실기' ? ' 결과 발표' : (typeof _kidTent === 'function' && _kidTent(sub)) ? ' 시험 (임시)' : ' 시험'), kind: 'exam' });
+      out.push({ id: '_exam_' + sub, title: '🎯 ' + sub + (sub === '컴활2급 실기' && dk === '2026-12-29' ? ' 결과 발표' : (typeof _kidTent === 'function' && _kidTent(sub)) ? ' 시험 (임시)' : ' 시험'), kind: 'exam' });
   });
   return out;
 }
@@ -10284,6 +10284,7 @@ function renderTextbookSettings(base) {
         style="border:1px solid var(--border2);border-radius:6px;padding:4px 5px;font-size:11px;width:52px;
         background:var(--surface);color:var(--text);outline:none;font-family:inherit;text-align:center">
       <button class="btn btn-green" onclick="addTextbook('${base}')" style="font-size:11px;padding:3px 9px">+ 추가</button>
+      <button class="btn" onclick="kidRounds('${encodeURIComponent(base).replace(/'/g, "%27")}')" style="font-size:11px;padding:3px 9px">📝 회차 한꺼번에 넣기</button>
       ${(((settings.textbooks||{})[base]||[]).length === 0 && getTabsForBase(base).some(t => (data[t]||[]).length > 1))
         ? `<button class="btn" onclick="splitSubjectByRanges('${base.replace(/'/g, "\\'")}')" style="font-size:11px;padding:3px 9px" title="이미 입력한 강의를 번호 구간(예: 개념 1-40, 기출 41-73)으로 나눠 교재 탭으로 만듭니다 — 기록은 그대로">✂ 번호로 교재 나누기</button>` : ''}
     </div>
@@ -15797,7 +15798,7 @@ function _kidApplyMode(){
 })();
 
 // ═══ [학생용] 12/16 개선: 자동 백업 · 옛 버전 기기 막기 · 수학 오답 루틴 합치기 ═══
-var KID_APP_VER=21138; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
+var KID_APP_VER=21139; /* v2.11.04 — 새 버전을 낼 때 숫자만 올림 */
 (function(){
   var css=document.createElement('style'); css.textContent=[
     '#subject-list-ui:not(.show-badges) span[onclick^="toggleSubjectMode"],#subject-list-ui:not(.show-badges) span[onclick^="cycleReviewCount"],#subject-list-ui:not(.show-badges) span[onclick^="togglePauseBase"],#subject-list-ui:not(.show-badges) span[onclick^="openPhaseEditor"]{display:none!important}',
@@ -16310,7 +16311,7 @@ function _kidFirstLate(s){ var t=todayStr(), f=''; (data[s]||[]).forEach(functio
 /* 밀린 것을 오늘부터 다시 배치하면 언제 끝나는지 (미리 계산만) */
 function _kidForecast(s){ var keep=data[s], sel=selectedRows, f=_kidFirstLate(s), out=null; if(!f) return null; try{ data[s]=JSON.parse(JSON.stringify(keep)); selectedRows=new Set(); var r=_kidMoveToToday(s,f), e=''; data[s].forEach(function(x){ if(x&&!x.review0&&x.plannedDate>e) e=x.plannedDate; }); out={end:e, squeeze:!!(r&&r.squeeze)}; }catch(e){} data[s]=keep; selectedRows=sel; return out; }
 function kidRelay(enc){ var s=decodeURIComponent(enc), f=_kidFirstLate(s), c=_kidForecast(s); if(!f||!c) return; var t=todayStr(), n=data[s].filter(function(r){ return r&&!r.review0&&!_kidPinned(s,r)&&r.plannedDate&&r.plannedDate<t; }).length, e=data[s].reduce(function(a,r){ return r&&!r.review0&&r.plannedDate>a?r.plannedDate:a; },'');
-  if(!confirm('['+s+'] 밀린 '+n+'개를 오늘부터 순서대로 다시 배치할까요?\n\n· 끝나는 날 '+_kidMD(e)+' → '+_kidMD(c.end)+(c.squeeze?'\n· ⚠ '+(s==='컴활2급 실기'?'발표':'시험')+' 전에 다 못 들어가서 마지막 날에 몰려요':'')+'\n· 이미 한 것이 있으면 먼저 체크해 주세요\n· 1분 안에 되돌릴 수 있어요')) return;
+  if(!confirm('['+s+'] 밀린 '+n+'개를 오늘부터 순서대로 다시 배치할까요?\n\n· 끝나는 날 '+_kidMD(e)+' → '+_kidMD(c.end)+(c.squeeze?'\n· ⚠ '+_kidExamWord(s)+' 전에 다 못 들어가서 마지막 날에 몰려요':'')+'\n· 이미 한 것이 있으면 먼저 체크해 주세요\n· 1분 안에 되돌릴 수 있어요')) return;
   _kidSaveUndo(s,'다시 배치'); _kidMoveToToday(s,f); autoSave(); render(); _kidUndoBar('밀린 '+n+'개를 오늘부터 다시 배치했어요 (끝나는 날 '+_kidMD(c.end)+')'); }
 function kidLateDone(enc){ var s=decodeURIComponent(enc), t=todayStr(), L=(data[s]||[]).filter(function(r){ return r&&!r.review0&&r.plannedDate&&r.plannedDate<t; }); if(!L.length||!confirm('['+s+'] 밀린 '+L.length+'개를 모두 했어요?\n\n· 원래 날짜에 한 것으로 기록돼요\n· 1분 안에 되돌릴 수 있어요')) return;
   _kidSaveUndo(s,'모두 했어요'); L.forEach(function(r){ r.review0=true; if(!r.actualDate) r.actualDate=r.plannedDate; }); autoSave(); render(); _kidUndoBar('밀린 '+L.length+'개를 완료로 표시했어요'); }
@@ -16372,7 +16373,7 @@ function _kidListCheck(enc,id,key,on){ var s=decodeURIComponent(enc), ri=(data[s
     tbl.parentElement.insertBefore(box,tbl);
     /* 요약: 지금 상태로 끝나는 날 · 풍산자 진도 */
     if(sum){ var f=late.length?_kidForecast(s):null, sp=[].slice.call(sum.querySelectorAll('span')).find(function(x){ return /^끝나는 날/.test(x.textContent); }), cur=idx.reduce(function(m,x){ return !x.r.review0&&x.r.plannedDate>m?x.r.plannedDate:m; },'');
-      if(f&&sp&&(f.end!==cur||f.squeeze)){ var o=document.createElement('span'); o.style.color='var(--amber)'; o.textContent=f.squeeze?'⚠ 밀린 것까지 하면 '+(s==='컴활2급 실기'?'발표':'시험')+' 전에 몰려요':'지금 상태면 '+_kidMD(f.end); sp.insertAdjacentElement('afterend',o); }
+      if(f&&sp&&(f.end!==cur||f.squeeze)){ var o=document.createElement('span'); o.style.color='var(--amber)'; o.textContent=f.squeeze?'⚠ 밀린 것까지 하면 '+_kidExamWord(s)+' 전에 몰려요':'지금 상태면 '+_kidMD(f.end); sp.insertAdjacentElement('afterend',o); }
       var W=_kidWbItems(s); if(W.length){ var q=document.createElement('span'); q.className='ks-m'; q.textContent='풍산자 '+W.filter(function(o){ return o.done; }).length+' / '+W.length+(function(){ var n=W.filter(function(o){ return !o.done&&o.disp&&!o.disp.review0&&o.disp.plannedDate>=t; })[0]; return n?(n.lag===0?' · 전날 예습':n.lag===1?' · 강의와 같은 날':' · 강의보다 늦음'):''; })(); (sum.querySelector('.kid-cfg-btn')||sum.lastChild).insertAdjacentElement('beforebegin',q); } }
   }
   var oS=renderSubject; renderSubject=function(){ var r=oS.apply(this,arguments); try{ list(); }catch(e){ document.body.classList.remove('kid-list'); console.warn('목록 표시 실패 — 표로 보여 줌',e); } return r; };
@@ -16403,7 +16404,7 @@ function _kidIsExam(s){ var k=(settings.kidType||{})[s]; if(k) return k==='exam'
 function _kidExamDate(s){ return _kidIsExam(s)?((settings.subjectExamDates||{})[s]||''):''; }
 function _kidTarget(s){ return (settings.subjectExamDates||{})[s]||settings.examDate||''; }
 function _kidTent(s){ var v=(settings.kidExamSt||{})[s]; return v?v==='tent':/^전기기능사/.test(s); }
-function _kidExamWord(s){ return s==='컴활2급 실기'?'결과 발표':'시험'; }
+function _kidExamWord(s){ return s==='컴활2급 실기'&&(settings.subjectExamDates||{})[s]==='2026-12-29'?'결과 발표':'시험'; }
 _kidCap=function(s,from){ var e=_kidExamDate(s); return e&&e>=from?e:''; };
 /* 고정 줄: 시험·결과·접수 + 시험에 맞춘 마지막 공부 (직접 고정/해제 가능) */
 function _kidIsMile(r){ return /^(결과 확인|필기 시험|실기 시험|필기 원서 접수|실기 원서 접수|원서 접수)/.test(String((r&&r.topic)||'').trim()); }
@@ -16466,7 +16467,7 @@ function _kidSetExam(enc,v){ var s=decodeURIComponent(enc), t=todayStr(); if(v&&
     var a=mk('종류','<select class="kx-sel" aria-label="과목 종류" onchange="_kidSetType(\''+enc+'\',this.value)"><option value="free"'+(ex?'':' selected')+'>📗 선행 과목</option><option value="exam"'+(ex?' selected':'')+'>🎯 시험 과목</option></select><span class="ds">'+(ex?'시험일을 넘기지 않아요':'밀면 끝나는 날이 늦어져요')+'</span>');
     var b=mk(ex?_kidExamWord(s)+'일':'목표일','<input type="date" class="kx-date" aria-label="날짜" value="'+own+'" onchange="_kidSetExam(\''+enc+'\',this.value)">'+(ex?(own?'<select class="kx-sel" aria-label="확정 여부" onchange="_kidSetExamSt(\''+enc+'\',this.value)"><option value="fixed"'+(_kidTent(s)?'':' selected')+'>확정</option><option value="tent"'+(_kidTent(s)?' selected':'')+'>임시</option></select>':'')+'<span class="ds">'+(own?'바꾸면 시험 직전 공부도 함께 옮겨요':'아직 정하지 않았어요 (미정)')+'</span>':'<span class="ds">비우면 입학일 '+(settings.examDate?_kidMD(settings.examDate):'')+' · 넘으면 알려만 줘요</span>'));
     var plan=box.firstElementChild; box.insertBefore(a,plan); box.insertBefore(b,plan);
-    box.appendChild(mk('과목 관리','<button type="button" onclick="_kidOpenPaste()">📋 강의 목록 붙여넣기</button><button type="button" class="del" onclick="removeSubjectBase(getBaseSubject(activeTab))">과목 삭제</button>')); }
+    box.appendChild(mk('일정 추가','<button type="button" onclick="kidRounds(\''+enc+'\')">📝 회차 넣기 (과년도 1~10회)</button>')); box.appendChild(mk('과목 관리','<button type="button" onclick="_kidOpenPaste()">📋 강의 목록 붙여넣기</button><button type="button" class="del" onclick="removeSubjectBase(getBaseSubject(activeTab))">과목 삭제</button>')); }
   window._kidOpenPaste=function(){ activeStab='subjects'; switchTab('settings'); switchStab('subjects'); var d=document.getElementById('tb-details'); if(d){ d.setAttribute('open',''); d.scrollIntoView({block:'start'}); } };
 
   /* ── 설정: 「과목」 「앱」 두 개만 ── */
@@ -16582,6 +16583,40 @@ function kidWbPull(enc,id){ var s=decodeURIComponent(enc), f=_kidWbCanPull(s,{id
       var m=d.querySelector('.kl-more'); if(m) m.onclick=function(){ window.__kidWbMore=true; renderSubject(); }; var af=box.querySelector('.kl.late')||(box.querySelector('[data-act="done"]')||{}).parentElement; if(af) af.insertAdjacentElement('afterend',d); else box.insertBefore(d,box.firstChild); }catch(e){ console.warn('풍산자 목록 실패',e); } return r; };
   var oT=renderToday; renderToday=function(){ var r=oT.apply(this,arguments); try{ SUBJECTS.forEach(function(s){ if(!/^공통수학1/.test(s)||isPaused(s)) return; var n=_kidWbLeft(s).filter(function(o){ return !o.ready&&!_kidWbDue(o); }).length; if(!n) return; var bl=[].slice.call(document.querySelectorAll('#panel-today .today-subj-block')).find(function(b){ var q=b.querySelector('.today-subj-name'); return q&&/^공통수학1/.test(q.textContent.trim()); }); if(!bl||bl.querySelector('.kid-wb-miss')) return; var b=document.createElement('button'); b.type='button'; b.className='kl-more kid-wb-miss'; b.textContent='놓친 풍산자 '+n+'개 보기 ›'; b.onclick=function(){ switchTab(s); window.scrollTo(0,0); }; bl.appendChild(b); }); }catch(e){} return r; };
 })();
+
+// ═══ [학생용] 12/30 회차 넣기: 「과년도 1~10회」처럼 반복되는 것을 날짜까지 한 번에 (예전 줄은 건드리지 않음) ═══
+function _kidRoundPlan(s,o){ var L=[], d=o.start; if(!_kidIsStudyDay(s,d)) d=_kidNextStudy(s,d); for(var n=o.a,k=0;n<=o.b;n++){ if(k>=o.per){ d=_kidNextStudy(s,d); k=0; } L.push({t:(o.pre+' '+n+'회 '+o.post).replace(/\s+/g,' ').trim(),d:d}); k++; } return L; }
+function _kidRoundAdd(s,o){
+  _kidSaveUndo(s,'회차 넣기'); var S=settings, sx=(S.subjectExamDates||{})[s]||'', t=todayStr(), cut=0;
+  window._kidUndo.rounds={s:s,ex:sx,type:(S.kidType||{})[s],lr:(S.lectureRanges||{})[s],nx:(S.nextLectureNo||{})[s],ps:S.pausedSubjects};
+  if(isPaused(s)){ S.pausedSubjects=Object.assign({},S.pausedSubjects); delete S.pausedSubjects[s]; delete S.pausedSubjects[getBaseSubject(s)]; }
+  if(o.clean){ var n0=data[s].length; data[s]=data[s].filter(function(r){ return !r||r.review0; }); cut=n0-data[s].length; }
+  /* 지난 시험일은 지우고 '미정'으로 — 시험 과목인 것은 그대로 */
+  if(sx&&sx<t&&_kidIsExam(s)){ S.kidType=Object.assign({},S.kidType); S.kidType[s]='exam'; delete S.subjectExamDates[s]; }
+  var P=_kidRoundPlan(s,o), max=0, u='강'; (data[s]||[]).forEach(function(r){ var m=/^(\d+)(?:-\d+)?(\D*)$/.exec(String((r&&r.lectureNo)||'')); if(m){ max=Math.max(max,+m[1]); if(m[2]) u=m[2]; } });
+  if(!(data[s]||[]).length&&/^컴활/.test(s)) u='일차';
+  P.forEach(function(p,i){ var r=mkRow(max+i); r.lectureNo=(max+i+1)+u; r.topic=p.t; r.plannedDate=p.d; data[s].push(r); });
+  S.lectureRanges=S.lectureRanges||{}; S.lectureRanges[s]={start:((S.lectureRanges[s]||{}).start)||1,end:max+P.length}; S.nextLectureNo=S.nextLectureNo||{}; S.nextLectureNo[s]=max+P.length+1;
+  try{ _kidSortRows(s); }catch(e){} autoSave(); activeTab=s; render(); window.scrollTo(0,0);
+  _kidUndoBar(P.length+'개를 '+_kidMD(P[0].d)+'~'+_kidMD(P[P.length-1].d)+'에 넣었어요'+(cut?' · 안 한 옛 일정 '+cut+'개는 뺐어요':'')); }
+(function(){ var o=kidUndo; kidUndo=function(){ var u=window._kidUndo, q=u&&u.rounds; if(q){ var S=settings, put=function(k,v){ S[k]=Object.assign({},S[k]); if(v===undefined||v==='') delete S[k][q.s]; else S[k][q.s]=v; }; put('subjectExamDates',q.ex); put('kidType',q.type); put('lectureRanges',q.lr); put('nextLectureNo',q.nx); S.pausedSubjects=q.ps; } return o.apply(this,arguments); }; })();
+function kidRounds(enc){
+  var base=decodeURIComponent(enc), s=data[base]?base:((typeof getTabsForBase==='function'&&getTabsForBase(base)[0])||base); if(!SUBJECTS.includes(s)) return; if(!Array.isArray(data[s])) data[s]=[];
+  var t=todayStr(), old=data[s].filter(function(r){ return r&&!r.review0; }), past=old.length&&old.every(function(r){ return !r.plannedDate||r.plannedDate<t; }), P=(settings.schedulePatterns||{})[s];
+  var x=document.getElementById('kid-dn'); if(x) x.remove(); var d=document.createElement('div'); d.id='kid-dn'; d.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  var I='class="kx-date" style="width:100%;box-sizing:border-box"', N='type="number" inputmode="numeric" class="kx-date" style="width:72px;box-sizing:border-box"', B=function(q){ return '<div style="font-size:13px;color:var(--text2);margin:12px 0 4px">'+q+'</div>'; };
+  d.innerHTML='<form role="dialog" aria-label="회차 넣기" style="background:var(--surface);color:var(--text);border-radius:14px;padding:20px;width:100%;max-width:380px;max-height:100%;overflow:auto;box-sizing:border-box"><b style="font-size:16px">📝 회차 한꺼번에 넣기</b><div style="font-size:14px;color:var(--text2);margin-top:4px">'+_kidEsc(s)+'</div>'
+    +B('이름')+'<input id="kr-pre" aria-label="이름" '+I+' value="과년도" maxlength="30">'+B('회차')+'<div class="kx-row"><input id="kr-a" aria-label="첫 회" '+N+' min="1" max="99" value="1"> ~ <input id="kr-b" aria-label="마지막 회" '+N+' min="1" max="99" value="10"> 회</div>'
+    +B('할 일')+'<input id="kr-post" aria-label="할 일" '+I+' value="'+(/^컴활/.test(s)?'실전 40분 + 오답':'풀이 + 오답')+'" maxlength="40">'
+    +'<div style="display:flex;gap:12px"><div style="flex:1;min-width:0">'+B('시작하는 날')+'<input type="date" id="kr-d" aria-label="시작하는 날" '+I+' min="'+t+'" value="'+t+'"></div><div>'+B('하루에')+'<select id="kr-n" aria-label="하루에 몇 회" class="kx-sel"><option value="1">1회</option><option value="2">2회</option><option value="3">3회</option></select></div></div>'
+    +(old.length?'<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;margin-top:14px;cursor:pointer"><input type="checkbox" id="kr-c"'+(past?' checked':'')+' style="width:20px;height:20px;flex-shrink:0;margin:1px 0 0;accent-color:var(--green)"><span>안 한 옛 일정 '+old.length+'개는 빼기<br><small style="font-size:12px;color:var(--text2)">이미 한 '+(data[s].length-old.length)+'개의 기록은 그대로 남아요</small></span></label>':'')
+    +'<div id="kr-v" role="status" style="font-size:14px;line-height:1.6;background:var(--surface2);border-radius:8px;padding:10px 12px;margin:14px 0"></div><div class="kx-row" style="justify-content:flex-end"><button type="button" class="x">취소</button><button type="submit" class="kx-save">넣기</button></div></form>';
+  var g=function(i){ return d.querySelector('#kr-'+i); }, read=function(){ var o={pre:g('pre').value.trim(),post:g('post').value.trim(),a:+g('a').value,b:+g('b').value,start:g('d').value,per:+g('n').value,clean:!!(g('c')&&g('c').checked)}; if(!(o.a>=1&&o.b>=o.a&&o.b<=99&&o.a%1===0&&o.b%1===0)) o.err='회차를 확인해 주세요'; else if(!o.start||o.start<t) o.err='오늘이나 그 뒤 날짜를 골라 주세요'; return o; };
+  var show=function(){ var o=read(), v=g('v'); if(o.err){ v.textContent=o.err; v.style.color='var(--red)'; return; } v.style.color=''; var L=_kidRoundPlan(s,o), z=L[L.length-1]; v.innerHTML='<b>'+_kidMD(L[0].d)+'</b> '+_kidEsc(L[0].t)+(L.length>1?'<br>⋮<br><b>'+_kidMD(z.d)+'</b> '+_kidEsc(z.t):'')+'<br><small style="font-size:12px;color:var(--text2)">모두 '+L.length+'회</small>'; };
+  d.oninput=show; d.onchange=show; d.querySelector('.x').onclick=function(){ d.remove(); }; d.onkeydown=function(e){ if(e.key==='Escape') d.remove(); }; d.firstChild.noValidate=true;
+  d.firstChild.onsubmit=function(e){ e.preventDefault(); var o=read(); if(o.err){ show(); return; } d.remove(); _kidRoundAdd(s,o); };
+  document.body.appendChild(d); show(); d.querySelector('.kx-save').focus();
+}
 </script>
 
 </body>
